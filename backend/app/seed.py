@@ -23,6 +23,8 @@ from app import auth, care, clock, db, texts
 DEMO_PASSWORD = "demo1234"
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "admin1234"
+# The logins listed on the login screen (besides admin): the live-call family, a helper of two elders, and day 1.
+SHOWN_LOGINS = ["amit@example.com", "anjali@example.com", "kavita@example.com"]
 
 
 def _person(name, hi, mr=None):

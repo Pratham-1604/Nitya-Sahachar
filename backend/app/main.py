@@ -112,15 +112,18 @@ def me(user=Depends(auth.current_user)):
 
 @app.get("/api/demo-logins")
 def demo_logins():
-    """The test accounts, shown on the login screen so judges can sign in."""
-    family = [{"email": e["family"]["email"], "password": seed.DEMO_PASSWORD,
-               "who": f"{e['family']['name']}, {e['name']}'s {e['family']['relation']} (day {e['history'] + 1})"}
-              for e in seed.ELDERS]
+    """A handful of test accounts, shown on the login screen so judges can sign in.
+    Every elder still has a family login (seed.py); the rest are seen through the admin account."""
+    family = {e["family"]["email"]: {"email": e["family"]["email"], "password": seed.DEMO_PASSWORD,
+                                     "who": f"{e['family']['name']}, {e['name']}'s {e['family']['relation']} (day {e['history'] + 1})"}
+              for e in seed.ELDERS}
     names = {e["_id"]: e["name"] for e in seed.ELDERS}
-    extra = [{"email": h["email"], "password": seed.DEMO_PASSWORD,
-              "who": f"{h['name']}, helps " + " and ".join(f"{names[eid]} ({rel})" for eid, rel in h["links"])}
-             for h in seed.EXTRA_HELPERS]
-    return [{"email": seed.ADMIN_EMAIL, "password": seed.ADMIN_PASSWORD, "who": "Admin: every elder, setup, run calls"}] + extra + family
+    extra = {h["email"]: {"email": h["email"], "password": seed.DEMO_PASSWORD,
+                          "who": f"{h['name']}, helps " + " and ".join(f"{names[eid]} ({rel})" for eid, rel in h["links"])}
+             for h in seed.EXTRA_HELPERS}
+    everyone = {**family, **extra}
+    admin = {"email": seed.ADMIN_EMAIL, "password": seed.ADMIN_PASSWORD, "who": "Admin: all 8 elders, setup, run calls"}
+    return [admin] + [everyone[email] for email in seed.SHOWN_LOGINS]
 
 
 # ---------- what the family sees ----------

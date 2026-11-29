@@ -15,6 +15,7 @@ const pct = (v) => `${v}%`;
 export default function ElderPage({ elderId, isAdmin, onBack }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [tab, setTab] = useState("overview");
 
   const load = useCallback(() => {
     api.elder(elderId).then(setData).catch((err) => setError(err.message));
@@ -34,6 +35,15 @@ export default function ElderPage({ elderId, isAdmin, onBack }) {
   const family = elder.contacts.family;
   const med = elder.medicine;
   const daysLeft = med ? Math.floor(med.tablets_left / Math.max(med.dose_per_day, 1)) : null;
+
+  const urgent = signs.filter((x) => x.level === "urgent").length;
+  const TABS = [
+    { id: "overview", label: "Overview", badge: urgent || null, alert: urgent > 0 },
+    { id: "trends", label: "Trends" },
+    { id: "calls", label: "Calls", badge: calls.length || null },
+    { id: "whatsapp", label: "WhatsApp" },
+    { id: "care", label: "Care team", badge: gaps.length || null, alert: false },
+  ];
 
   return (
     <main className="elder-page">
@@ -73,37 +83,51 @@ export default function ElderPage({ elderId, isAdmin, onBack }) {
 
       <LiveCall elderId={elderId} onUpdate={load} />
 
-      {gaps.length > 0 && care}
-
-      <Reveal i={2} className="two-col">
-        <Signs signs={signs} hasCalls={calls.length > 0} />
-        <Compare rows={compare} />
+      <Reveal i={2} as="nav" className="page-tabs" aria-label={`${elder.name}'s sections`}>
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? "page-tab is-on" : "page-tab"} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
+            {t.label}
+            {t.badge && <span className={t.alert ? "tab-badge is-alert" : "tab-badge"}>{t.badge}</span>}
+          </button>
+        ))}
       </Reveal>
 
-      <Reveal as="section" i={3} className="trends" aria-label="Trends">
-        <h3 className="section-title">Week by week</h3>
-        {weekly.length < 2 ? (
-          <p className="muted empty-trends">
-            {weekly.length === 0
-              ? `No calls yet. Charts start after ${elder.name}'s first week of morning calls.`
-              : `One week of calls so far. Charts start from the second week, so there is a change to show.`}
-          </p>
-        ) : (
-        <div className="chart-grid">
-          <LineChart title="Medicine taken" weeks={weekly} field="medicine_pct" max={100} ticks={[0, 50, 100]} format={pct} />
-          <LineChart title="Calls answered" weeks={weekly} field="answered_pct" max={100} ticks={[0, 50, 100]} format={pct} />
-          <LineChart title="Mood, out of 5" weeks={weekly} field="mood_avg" max={5} ticks={[1, 3, 5]} format={(v) => v} />
-          <BarChart title="Warning signs mentioned" weeks={weekly} field="signs" format={(v) => `${v} mention${v === 1 ? "" : "s"}`} />
-        </div>
+      <div className="tab-panel" key={tab}>
+        {tab === "overview" && (
+          <>
+            {gaps.length > 0 && (
+              <button className="nudge" onClick={() => setTab("care")}>
+                <strong>{gaps.length} detail{gaps.length === 1 ? "" : "s"} still needed</strong>
+                <span>{gaps[0].title}{gaps.length > 1 ? ` and ${gaps.length - 1} more` : ""}. Add them in Care team.</span>
+              </button>
+            )}
+            <div className="two-col">
+              <Signs signs={signs} hasCalls={calls.length > 0} />
+              <Compare rows={compare} />
+            </div>
+          </>
         )}
-      </Reveal>
 
-      <Reveal i={4} className="two-col two-col-wide">
-        <CallHistory elderId={elderId} calls={calls} />
-        <FamilyFeed elder={elder} messages={messages} onChange={load} isAdmin={isAdmin} />
-      </Reveal>
+        {tab === "trends" &&
+          (weekly.length < 2 ? (
+            <p className="muted empty-trends">
+              {weekly.length === 0
+                ? `No calls yet. Charts start after ${elder.name}'s first week of morning calls.`
+                : `One week of calls so far. Charts start from the second week, so there is a change to show.`}
+            </p>
+          ) : (
+            <div className="chart-grid">
+              <LineChart title="Medicine taken" weeks={weekly} field="medicine_pct" max={100} ticks={[0, 50, 100]} format={pct} />
+              <LineChart title="Calls answered" weeks={weekly} field="answered_pct" max={100} ticks={[0, 50, 100]} format={pct} />
+              <LineChart title="Mood, out of 5" weeks={weekly} field="mood_avg" max={5} ticks={[1, 3, 5]} format={(v) => v} />
+              <BarChart title="Warning signs mentioned" weeks={weekly} field="signs" format={(v) => `${v} mention${v === 1 ? "" : "s"}`} />
+            </div>
+          ))}
 
-      {gaps.length === 0 && care}
+        {tab === "calls" && <CallHistory elderId={elderId} calls={calls} />}
+        {tab === "whatsapp" && <FamilyFeed elder={elder} messages={messages} onChange={load} isAdmin={isAdmin} />}
+        {tab === "care" && care}
+      </div>
     </main>
   );
 }

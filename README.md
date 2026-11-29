@@ -18,16 +18,14 @@ Open **http://localhost:3000** and log in with a test account (they are listed o
 
 | Who | Email | Password |
 |---|---|---|
-| Admin: everyone, setup, run calls | `admin@example.com` | `admin1234` |
+| Admin: all 8 elders, setup, run calls | `admin@example.com` | `admin1234` |
+| Amit, Kamla's son (day 90, the real-phone demo) | `amit@example.com` | `demo1234` |
 | Anjali, care volunteer: helps **Kamla and Vasant** | `anjali@example.com` | `demo1234` |
-| Kavita and Rahul: **both** help their mother Sushila (day 1) | `kavita@example.com`, `rahul@example.com` | `demo1234` |
-| Vikram, Ganesh's son (day 4) | `vikram@example.com` | `demo1234` |
-| Ayesha, Fatima's daughter (day 14) | `ayesha@example.com` | `demo1234` |
-| Sanjay, Prakash's son (day 30) | `sanjay@example.com` | `demo1234` |
-| Neha, Vasant's daughter (day 45) | `neha@example.com` | `demo1234` |
-| Rohan, Shanta's grandson (day 60) | `rohan@example.com` | `demo1234` |
-| Amit, Kamla's son (day 90) | `amit@example.com` | `demo1234` |
-| Priya, Ramesh's daughter (day 90) | `priya@example.com` | `demo1234` |
+| Kavita, Sushila's daughter (day 1, first call asks permission) | `kavita@example.com` | `demo1234` |
+
+The other elders (Ganesh day 4, Fatima day 14, Prakash day 30, Vasant day 45, Shanta day 60, Ramesh day 90) are seen
+through the admin account. Each also has a family login (`<name>@example.com` for the family member in
+[seed.py](backend/app/seed.py), password `demo1234`), for example `priya@example.com` for Ramesh.
 
 **Registration works in steps and can be done by voice:**
 1. **Create an account:** name, email and password only.
@@ -36,17 +34,21 @@ Open **http://localhost:3000** and log in with a test account (they are listed o
 
 **Elders and helpers are many-to-many:** one elder can have several helpers, and one helper can look after several elders. Add a helper by email from the elder's page. If they don't have an account yet, they're connected as soon as they sign up with that email.
 
-**No keys are needed.** Docker runs MongoDB alongside the app. On first start, the app seeds 4 elders with 89 days of call history, so today is day 90. Each elder has a story:
-- **Kamla** takes her medicine more regularly over time.
-- **Ramesh** mentions dizziness more in the last three weeks, which shows up as "Act soon".
-- **Shanta's** loneliness eases.
-- **Vasant** often misses calls and uses the keypad.
+**No keys are needed.** Docker runs MongoDB alongside the app. On first start, the app seeds 8 elders at different stages, from day 1 to day 90. Each elder has a story:
+- **Sushila (day 1)** has just joined: the first call asks her permission.
+- **Ganesh (day 4)** is still getting used to it and presses the keypad a lot.
+- **Fatima (day 14)** was lonely at first and is warming up to the daily chat.
+- **Prakash (day 30)** is forming the habit with a new diabetes medicine.
+- **Vasant (day 45)** is hard of hearing, often misses calls and uses the keypad.
+- **Shanta (day 60)** feels less lonely, and her mood is rising.
+- **Kamla (day 90)** takes her medicine more regularly over time.
+- **Ramesh (day 90)** mentions dizziness more in the last three weeks, which shows up as "Act soon".
 
 As admin, press **Run this morning's calls** to have the agent call everyone. Without Twilio the calls are simulated through the same call flow, and the results appear on each family page.
 
 **Or trigger it from the API:** open **http://localhost:3000/docs** and follow these steps:
 1. Run `POST /api/login` with `{"email": "admin@example.com", "password": "admin1234"}`. This sets the login cookie for the page.
-2. Run `POST /api/admin/morning-calls` to call everyone, or `POST /api/admin/elders/{id}/call` for one elder (`kamla`, `ramesh`, `shanta` or `vasant`).
+2. Run `POST /api/admin/morning-calls` to call everyone, or `POST /api/admin/elders/{id}/call` for one elder (`sushila`, `ganesh`, `fatima`, `prakash`, `vasant`, `shanta`, `kamla` or `ramesh`).
 
 **Starting over:** delete the data in MongoDB (for example, drop the `sahachar` database) and refresh the page. The test data is seeded again.
 
@@ -105,7 +107,7 @@ cd backend && uv run pytest -q
 backend/app/engine.py     the call flow (steps, fallbacks, emergency, orders, memory, summaries); saves to MongoDB
 backend/app/simulate.py   the morning-call agent: real call for the demo phone, simulated calls for everyone else
 backend/app/insights.py   history → day 1 vs 30 vs latest, weekly numbers, signs to watch
-backend/app/seed.py       test data: 4 elders × 89 days, and the test logins
+backend/app/seed.py       test data: 8 elders from day 1 to day 90, and the test logins
 backend/app/auth.py       email + password login, sessions
 backend/app/accounts.py   registration in steps: account, elder (minimum to start), details when needed
 backend/app/care.py       elders <-> helpers, many-to-many (care_links), invites by email
