@@ -1,0 +1,388 @@
+"""Nitya Sahachar: the API, the Twilio webhooks, and the family/admin dashboard.
+
+/api/login, /api/me, /api/logout          sign in with email + password
+/api/elders, /api/elders/{id}             what the family sees: history, Day 1 vs 30 vs 90, signs to watch
+/api/admin/*                              admin only: run the morning calls, call one elder, simulate no answer
+                                          (from the dashboard, or from /docs after POST /api/login as the admin)
+/twilio/*                                 webhooks for real phone calls
+/                                         the built React dashboard
+"""
+
+import logging
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from app import accounts, auth, care, config, db, engine, insights, llm, seed, simulate, speech, telephony, voice_forms
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+log = logging.getLogger("sahachar")
+
+@asynccontextmanager
+async def lifespan(_app):
+    try:
+        if seed.ensure_seeded():
+            log.info("Database was empty: seeded 4 elders with 89 days of history")
+    except Exception as err:  # the database may not be up yet; requests will retry
+        log.warning("Could not reach MongoDB at startup: %s", err)
+    log.info("Services: %s", {k: v for k, v in config.status().items() if k != "twilio_parts"})
+    yield
+
+
+app = FastAPI(title="Nitya Sahachar", lifespan=lifespan)
+
+
+def _seeded():
+    """Recreate the test data if someone emptied the database (delete the data, refresh the page)."""
+    try:
+        seed.ensure_seeded()
+    except Exception as err:
+        raise HTTPException(503, f"The database is not reachable: {err}") from err
+
+
+# ---------- login ----------
+
+class LoginBody(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/api/login")
+def login(body: LoginBody, response: Response):
+    _seeded()
+    token = auth.login(body.email, body.password)
+    if not token:
+        raise HTTPException(401, "That email and password don't match")
+    response.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=auth.SESSION_DAYS * 86400)
+    return {"ok": True}
+
+
+@app.post("/api/signup")
+def signup(body: accounts.SignupIn, response: Response):
+    """Step 1 of registration: a helper's account (name, email, password). Logs them in straight away.
+    Anyone who already invited this email as a helper is connected automatically."""
+    _seeded()
+    try:
+        accounts.sign_up(body)
+    except accounts.SignupError as err:
+        raise HTTPException(400, str(err)) from err
+    token = auth.login(body.email, body.password)
+    response.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=auth.SESSION_DAYS * 86400)
+    return {"ok": True}
+
+
+@app.get("/api/relations")
+def relations():
+    return care.RELATIONS
+
+
+@app.post("/api/voice/describe")
+def voice_describe(audio: Optional[UploadFile] = File(None), text: Optional[str] = Form(None),
+                   user=Depends(auth.current_user)):
+    """Speak (or type) a description of the elder; get back what was heard and the form fields found in it."""
+    transcript = (text or "").strip()
+    if audio is not None:
+        if not speech.available():
+            raise HTTPException(503, "Voice input needs SARVAM_API_KEY. You can type the description instead")
+        try:
+            transcript, _ = speech.speech_to_text(audio.file.read(), audio.filename or "voice.webm",
+                                                  audio.content_type or "audio/webm")
+        except speech.SpeechError as err:
+            raise HTTPException(502, f"Couldn't hear that clearly: {err}") from err
+    fields, source = voice_forms.extract(transcript)
+    return {"transcript": transcript, "fields": fields, "source": source}
+
+
+@app.post("/api/logout")
+def logout(response: Response, user=Depends(auth.current_user)):
+    db.get().sessions.delete_many({"user_id": user["_id"]})
+    response.delete_cookie(auth.COOKIE)
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me(user=Depends(auth.current_user)):
+    return {"email": user["email"], "name": user["name"], "role": user["role"], "elder_ids": care.elder_ids_of(user)}
+
+
+@app.get("/api/demo-logins")
+def demo_logins():
+    """The test accounts, shown on the login screen so judges can sign in."""
+    family = [{"email": e["family"]["email"], "password": seed.DEMO_PASSWORD,
+               "who": f"{e['family']['name']}, {e['name']}'s {e['family']['relation']} (day {e['history'] + 1})"}
+              for e in seed.ELDERS]
+    names = {e["_id"]: e["name"] for e in seed.ELDERS}
+    extra = [{"email": h["email"], "password": seed.DEMO_PASSWORD,
+              "who": f"{h['name']}, helps " + " and ".join(f"{names[eid]} ({rel})" for eid, rel in h["links"])}
+             for h in seed.EXTRA_HELPERS]
+    return [{"email": seed.ADMIN_EMAIL, "password": seed.ADMIN_PASSWORD, "who": "Admin: every elder, setup, run calls"}] + extra + family
+
+
+# ---------- what the family sees ----------
+
+def _elder_or_404(elder_id, user):
+    if not auth.can_see(user, elder_id):
+        raise HTTPException(403, "You can't see this person's details")
+    elder = db.get().elders.find_one({"_id": elder_id})
+    if not elder:
+        raise HTTPException(404, "No such elder")
+    return elder
+
+
+@app.get("/api/elders")
+def list_elders(user=Depends(auth.current_user)):
+    query = {} if user["role"] == "admin" else {"_id": {"$in": care.elder_ids_of(user)}}
+    result = []
+    for elder in db.get().elders.find(query).sort("enrolled_on", -1):  # newest first: the journey from day 1
+        rows = insights.daily_rows(elder["_id"])
+        signs = insights.signs(rows, elder)
+        last = rows[-1] if rows else None
+        day = insights.day_number(elder)
+        result.append({
+            **db.clean(elder),
+            "day": day,
+            "stage": insights.stage(elder, day, sum(r["answered"] for r in rows)),
+            "last_call": last,
+            "latest_week": insights.summarise(rows[-7:]),
+            "top_sign": signs[0] if signs else None,
+        })
+    return result
+
+
+@app.post("/api/elders")
+def add_elder(body: accounts.ElderIn, user=Depends(auth.current_user)):
+    """Step 2 of registration: someone to care for. Only name, relation and language are required."""
+    try:
+        return {"id": accounts.add_elder(user, body)}
+    except accounts.SignupError as err:
+        raise HTTPException(400, str(err)) from err
+
+
+@app.patch("/api/elders/{elder_id}")
+def update_elder(elder_id: str, body: accounts.ElderUpdate, user=Depends(auth.current_user)):
+    """Step 3: details, added when they're needed (neighbour, medicine, phone...)."""
+    _elder_or_404(elder_id, user)
+    accounts.update_elder(elder_id, body)
+    return {"ok": True}
+
+
+class HelperIn(BaseModel):
+    name: str
+    email: str
+    relation: str
+
+
+@app.post("/api/elders/{elder_id}/helpers")
+def add_helper(elder_id: str, body: HelperIn, user=Depends(auth.current_user)):
+    """Add another helper by email. If they have no account yet, they're connected when they sign up."""
+    _elder_or_404(elder_id, user)
+    if body.relation not in care.RELATIONS or "@" not in body.email or len(body.name.strip()) < 2:
+        raise HTTPException(400, "Please give a name, a valid email and how they are related")
+    return {"result": care.invite(elder_id, body.email, body.name, body.relation, invited_by=user["name"])}
+
+
+@app.get("/api/elders/{elder_id}")
+def elder_detail(elder_id: str, user=Depends(auth.current_user)):
+    elder = _elder_or_404(elder_id, user)
+    rows = insights.daily_rows(elder_id)
+    today = insights.day_number(elder)
+    calls = list(db.get().calls.find({"elder_id": elder_id}, {"transcript": 0}).sort("started_at", -1).limit(20))
+    messages = list(db.get().messages.find({"elder_id": elder_id}).sort("created_at", -1).limit(40))
+    orders = list(db.get().orders.find({"elder_id": elder_id}).sort("created_at", -1).limit(10))
+    return {
+        "elder": db.clean(elder),
+        "day": today,
+        "stage": insights.stage(elder, today, sum(r["answered"] for r in rows)),
+        "compare": insights.compare(rows, today),
+        "weekly": insights.weekly(rows),
+        "daily": rows,
+        "signs": insights.signs(rows, elder),
+        "calls": [db.clean(c) for c in calls],
+        "messages": [db.clean(m) for m in reversed(messages)],
+        "orders": [db.clean(o) for o in orders],
+        "helpers": [{"name": h["name"], "relation": h["relation"], "role": h["role"], "status": h["status"],
+                     "is_you": h.get("user_id") == user["_id"]} for h in care.helpers_of(elder_id)],
+        "gaps": accounts.profile_gaps(elder),
+    }
+
+
+@app.get("/api/elders/{elder_id}/calls/{call_id}")
+def call_detail(elder_id: str, call_id: str, user=Depends(auth.current_user)):
+    _elder_or_404(elder_id, user)
+    call = db.get().calls.find_one({"_id": call_id, "elder_id": elder_id})
+    if not call:
+        raise HTTPException(404, "No such call")
+    return db.clean(call)
+
+
+class DecisionBody(BaseModel):
+    approve: bool
+
+
+@app.post("/api/orders/{order_id}/decision")
+def decide_order(order_id: str, body: DecisionBody, user=Depends(auth.current_user)):
+    database = db.get()
+    order = database.orders.find_one({"_id": order_id})
+    if not order or order["status"] != "pending_approval":
+        raise HTTPException(404, "No order is waiting for approval with that id")
+    elder = _elder_or_404(order["elder_id"], user)
+    status = "approved" if body.approve else "declined"
+    database.orders.update_one({"_id": order_id}, {"$set": {"status": status, "decided_by": user["name"]}})
+    database.messages.update_many({"order_id": order_id}, {"$set": {"decided": status}})
+    database.elders.update_one({"_id": elder["_id"]}, {"$push": {"announcements": {"order_id": order_id, "approved": body.approve}}})
+    if body.approve and any(i["key"] == "medicine" for i in order["items"]):
+        database.elders.update_one({"_id": elder["_id"]}, {"$set": {"medicine.refill_pending": True}})
+    database.messages.insert_one({
+        "elder_id": elder["_id"], "created_at": datetime.now(timezone.utc), "date": order["date"], "kind": "info",
+        "level": "info", "text": f"{'✅' if body.approve else '❌'} {user['name']} {status} the order (₹{order['total']}). "
+                                 f"{elder['name']} will hear this on the next call.",
+    })
+    return {"ok": True, "status": status}
+
+
+# ---------- admin ----------
+
+def _admin(user=Depends(auth.current_user)):
+    auth.require_admin(user)
+    return user
+
+
+@app.get("/api/status")
+def status():
+    s = config.status()
+    s["phone_calls_ready"] = telephony.configured()
+    s["database"] = _db_ok()
+    return s
+
+
+def _db_ok():
+    try:
+        db.get().command("ping")
+        return True
+    except Exception:
+        return False
+
+
+@app.get("/api/live")
+def live_call(user=Depends(auth.current_user)):
+    call = engine.live()
+    if call and not auth.can_see(user, call["elder_id"]):
+        return None
+    return call
+
+
+@app.post("/api/admin/morning-calls")
+def admin_morning_calls(user=Depends(_admin)):
+    """The morning-call agent: calls every elder once (simulated, or a real phone call when Twilio is set up)."""
+    try:
+        return simulate.run_morning_calls()
+    except engine.CallBusy as err:
+        raise HTTPException(409, str(err)) from err
+    except telephony.TelephonyError as err:
+        raise HTTPException(400, str(err)) from err
+
+
+@app.post("/api/admin/elders/{elder_id}/call")
+def admin_call_one(elder_id: str, user=Depends(_admin)):
+    try:
+        return simulate.call_elder(elder_id)
+    except engine.CallBusy as err:
+        raise HTTPException(409, str(err)) from err
+    except telephony.TelephonyError as err:
+        raise HTTPException(400, str(err)) from err
+
+
+@app.post("/api/admin/elders/{elder_id}/no-answer")
+def admin_no_answer(elder_id: str, user=Depends(_admin)):
+    try:
+        return {"count": engine.no_answer(elder_id)}
+    except engine.CallBusy as err:
+        raise HTTPException(409, str(err)) from err
+
+
+# ---------- Twilio webhooks (real phone calls) ----------
+
+def _xml(body):
+    return Response(body, media_type="application/xml")
+
+
+@app.post("/twilio/answer")
+def twilio_answer(elder: str = "kamla"):
+    try:
+        turn = engine.start_call(elder, "phone", "morning")
+    except (engine.CallBusy, KeyError) as err:
+        log.warning("Could not start the phone call: %s", err)
+        return _xml(telephony.unavailable_twiml("Sahachar is busy. Please try again later."))
+    return _xml(telephony.twiml(turn))
+
+
+@app.post("/twilio/turn")
+def twilio_turn(silence: int = 0, Digits: Optional[str] = Form(None), RecordingUrl: Optional[str] = Form(None)):
+    if silence:
+        turn = engine.handle(silence=True)
+    elif Digits == "hangup":
+        engine.hangup()
+        return _xml('<?xml version="1.0" encoding="UTF-8"?><Response/>')
+    elif Digits:
+        turn = engine.handle(digit=Digits[0])
+    elif RecordingUrl:
+        text = ""
+        try:
+            audio = telephony.download_recording(RecordingUrl)
+            text, seconds = speech.speech_to_text(audio, "turn.wav", "audio/wav")
+            log.info("STT %.2fs: %s", seconds, text)
+        except (telephony.TelephonyError, speech.SpeechError) as err:
+            log.warning("Could not transcribe the answer: %s", err)
+        turn = engine.handle(text=text)
+    else:
+        turn = engine.handle(silence=True)
+    return _xml(telephony.twiml(turn))
+
+
+@app.post("/twilio/status")
+def twilio_status(elder: str = "kamla", CallStatus: Optional[str] = Form(None)):
+    log.info("Twilio call status for %s: %s", elder, CallStatus)
+    if CallStatus in ("no-answer", "busy", "failed", "canceled"):
+        try:
+            engine.no_answer(elder)
+        except engine.CallBusy:
+            pass
+    elif CallStatus == "completed":
+        engine.hangup()
+    return {"ok": True}
+
+
+@app.get("/twilio/audio/{audio_id}.mp3")
+def twilio_audio(audio_id: str):
+    audio = speech.cached_audio(audio_id)
+    if audio is None:
+        raise HTTPException(404, "Unknown audio")
+    return Response(audio, media_type="audio/mpeg")
+
+
+# ---------- the dashboard (built React app) ----------
+
+if (config.FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=config.FRONTEND_DIST / "assets"), name="assets")
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def spa(path: str):
+    if path.startswith("api/"):
+        raise HTTPException(404, "Not found")
+    dist = config.FRONTEND_DIST.resolve()
+    index = dist / "index.html"
+    candidate = (dist / path).resolve()
+    if path and candidate.is_file() and dist in candidate.parents:
+        return FileResponse(candidate)
+    if index.is_file():
+        return FileResponse(index)
+    return HTMLResponse("<h1>Nitya Sahachar API is running</h1><p>Build the dashboard: <code>npm run build</code> in frontend/.</p>")
+
+
+log.info("Gemini model: %s", config.GEMINI_MODEL if llm.available() else "not set")
