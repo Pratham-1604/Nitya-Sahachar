@@ -136,7 +136,6 @@ export default function ElderPage({ elderId, isAdmin, onBack }) {
 // Admin only: where this elder's phone screen is, and a button to ring it.
 function PhoneBar({ elderId, name }) {
   const [note, setNote] = useState(null);
-  const link = `${window.location.origin}/#phone/${elderId}`;
   async function ring() {
     try {
       await api.ring(elderId);
@@ -147,10 +146,6 @@ function PhoneBar({ elderId, name }) {
   }
   return (
     <section className="phone-bar" aria-label={`${name}'s phone screen`}>
-      <p>
-        <strong>{name}'s phone:</strong> on any phone, log in as <code>{elderId}@example.com</code> (password{" "}
-        <code>demo1234</code>), or open <a href={`#phone/${elderId}`} target="_blank" rel="noreferrer">{link}</a>. Then ring it.
-      </p>
       <button className="button" onClick={ring}>Ring {name}'s phone</button>
       {note && <small role="status">{note}</small>}
     </section>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { CallWaves } from "./Motion.jsx";
+import { SahacharMark } from "./Motion.jsx";
 
 // The elder's phone, in a browser: the demo stand-in for a real phone line. Open #phone/<elder> on a phone.
 // When the dashboard rings it, it rings here. Answer, and the call runs turn by turn:
@@ -316,7 +316,7 @@ export default function PhoneScreen({ elderId, onClose, closeLabel = "Dashboard"
 
         <section className="phone-caller" aria-live="polite">
           <div className="phone-avatar">
-            <CallWaves size={64} />
+            <SahacharMark size={64} />
           </div>
           <h1>{phase === "idle" ? `${info?.elder.name || ""}'s phone` : caller}</h1>
           <p className="phone-sub">

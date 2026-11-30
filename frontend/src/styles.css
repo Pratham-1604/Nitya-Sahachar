@@ -303,9 +303,6 @@ code { font-family: inherit; font-weight: 700; background: var(--inland); paddin
 
 /* ---------- motion: each one shows something happening ---------- */
 .loading { min-height: 60vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--ink-soft); }
-.diya { position: relative; width: 64px; height: 64px; }
-.diya .bowl { position: absolute; bottom: 4px; left: 6px; width: 52px; height: 22px; background: var(--ink); border-radius: 0 0 26px 26px; }
-.diya .flame { position: absolute; bottom: 24px; left: 24px; width: 16px; height: 28px; background: radial-gradient(circle at 50% 70%, #ffe08a, #f0a030 60%, #d9662a); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; transform-origin: 50% 100%; animation: flicker 1.2s ease-in-out infinite; }
 @keyframes flicker {
   0%, 100% { transform: scale(1, 1) rotate(-2deg); }
   30% { transform: scale(0.92, 1.08) rotate(2deg); }
@@ -321,11 +318,12 @@ code { font-family: inherit; font-weight: 700; background: var(--inland); paddin
 /* ---------- livelier: motion that shows what is happening ---------- */
 
 /* brand mark: call waves pulse out like a ringing phone */
-.callwaves { flex: none; }
-.callwaves .cw-dot { fill: var(--postmark); }
-.callwaves .cw { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: 0.2; animation: wave 2.4s ease-in-out infinite; }
-.callwaves .cw2 { animation-delay: 0.25s; }
-.callwaves .cw3 { animation-delay: 0.5s; }
+.sahachar-mark { flex: none; }
+.sahachar-mark .sm-bubble { fill: var(--ink); }
+.sahachar-mark .sm-letter { fill: var(--paper); font-size: 19px; font-weight: 700; }
+.sahachar-mark .cw { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: 0.2; animation: wave 2.4s ease-in-out infinite; }
+.sahachar-mark .cw2 { animation-delay: 0.25s; }
+.sahachar-mark .cw3 { animation-delay: 0.5s; }
 @keyframes wave { 0%, 60%, 100% { opacity: 0.18; } 20% { opacity: 1; } }
 
 /* staggered entrance: sections rise in one sequence */

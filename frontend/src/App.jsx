@@ -5,7 +5,7 @@ import ElderPage from "./components/ElderPage.jsx";
 import Login from "./components/Login.jsx";
 import Overview from "./components/Overview.jsx";
 import PhoneScreen from "./components/PhoneScreen.jsx";
-import { CallWaves } from "./components/Motion.jsx";
+import { SahacharMark } from "./components/Motion.jsx";
 import Setup from "./components/Setup.jsx";
 
 // Who is logged in decides what they see:
@@ -119,7 +119,7 @@ function Header({ user, onLogout, children }) {
     <header className="masthead">
       <div className="title">
         <h1>
-          <CallWaves /> Nitya Sahachar
+          <SahacharMark /> Nitya Sahachar
         </h1>
         <p>The morning call for elders who live alone</p>
       </div>
@@ -140,10 +140,7 @@ function viewFromAddress() {
 export function Loading({ text = "Starting Sahachar…" }) {
   return (
     <div className="loading" role="status">
-      <span className="diya" aria-hidden="true">
-        <i className="flame" />
-        <i className="bowl" />
-      </span>
+      <SahacharMark size={72} />
       <p>{text}</p>
     </div>
   );

@@ -25,14 +25,15 @@ export function CountUp({ value, suffix = "", decimals = 0, duration = 900 }) {
   return `${Number(shown).toFixed(decimals)}${suffix}`;
 }
 
-// The brand mark: three call waves pulsing out from a dot, like a phone ringing.
-export function CallWaves({ size = 40 }) {
+// The brand mark: Sahachar's "स" in a speech bubble (a conversation in the elder's own language),
+// with call waves pulsing out from it, like a phone ringing.
+export function SahacharMark({ size = 40 }) {
   return (
-    <svg className="callwaves" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <circle cx="10" cy="20" r="4.5" className="cw-dot" />
-      <path className="cw cw1" d="M17 13a10 10 0 0 1 0 14" />
-      <path className="cw cw2" d="M22 9a16 16 0 0 1 0 22" />
-      <path className="cw cw3" d="M27 5a22 22 0 0 1 0 30" />
+    <svg className="sahachar-mark" viewBox="0 0 48 40" width={size * 1.2} height={size} aria-hidden="true">
+      <path className="sm-bubble" d="M11 3h12a9 9 0 0 1 9 9v8a9 9 0 0 1-9 9H14l-7 7v-7.6A9 9 0 0 1 2 20v-8a9 9 0 0 1 9-9z" />
+      <text className="sm-letter" x="17" y="22.5" textAnchor="middle">स</text>
+      <path className="cw cw1" d="M36 11a9 9 0 0 1 0 12" />
+      <path className="cw cw2" d="M41 7a15 15 0 0 1 0 20" />
     </svg>
   );
 }

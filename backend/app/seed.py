@@ -10,7 +10,7 @@ The cast, one per stage, so the dashboard tells a story:
 - Prakash (day 30)  first month: new diabetes medicine, the habit is forming (55% -> 85%).
 - Vasant  (day 45)  hard of hearing: misses calls, uses the keypad.
 - Shanta  (day 60)  two months: loneliness easing, mood rising.
-- Kaushalya   (day 90)  three months: BP medicine taken more regularly (60% -> 93%). The real-phone demo elder.
+- Kaushalya   (day 90)  three months: BP medicine taken more regularly (57% -> 93%); dizziness 3 times lately. The real-phone demo elder.
 - Ramesh  (day 90)  three months: dizziness mentions rising in the last three weeks: "Act soon".
 Each elder's history ends yesterday; today's call is made live (admin button, API, or a real phone call).
 """
@@ -87,10 +87,11 @@ ELDERS = [
     },
     {
         "_id": "kaushalya", "history": 89, "consent": "given", "phone_mode": "real",
-        "name": "Kaushalya", "spoken_name": "कौशल्या", "full_name": "Kaushalya Patil", "age": 72, "city": "Jalna", "language": "hi",
+        "rng_seed": "sahachar-kaushalya-19",  # a history whose medicine goes from 57% to 93%
+        "name": "Kaushalya", "spoken_name": "कौशल्या", "full_name": "Kaushalya Patil", "age": 74, "city": "Jalna", "language": "hi",
         "family": {**_person("Amit", "अमित"), "relation": "son", "lives_in": "Pune", "email": "amit@example.com"},
         "neighbour": _person("Sunita", "सुनीता"),
-        "medicine": {"name": "Telma 40", "condition": "BP", "dose_per_day": 1, "tablets_left": 5},
+        "medicine": {"name": "Telma 40", "condition": "BP", "dose_per_day": 1, "tablets_left": 4},
         "memory": {"en": "knee pain", "hi": "घुटने में दर्द था", "mr": "गुडघा दुखत होता"},
     },
     {
@@ -115,7 +116,8 @@ def _story(elder_id, day, t):
         "vasant": {"answer": 0.68, "taken": 0.75, "mood": 3.5, "lonely": 0.2, "dizzy": 0.03, "keypad": 0.45},
         "shanta": {"answer": 0.94, "taken": 0.85, "mood": 2.6 + 1.6 * t, "lonely": 0.6 - 0.45 * t, "keypad": 0.03},
         "kaushalya": {"answer": 0.93, "taken": 0.60 + 0.33 * t, "mood": 3.8 + 0.4 * t, "lonely": 0.12 - 0.08 * t,
-                  "dizzy": 0.0, "knee": 0.35 * (1 - t)},
+                  "dizzy": 0.0, "knee": 0.35 * (1 - t),
+                  "dizzy_days": (79, 84, 88)},  # told Sahachar, not Amit: "Act soon" on the family page
         "ramesh": {"answer": 0.74 if day > 75 else 0.95, "taken": 0.90, "mood": 3.2 if day > 68 else 4.0,
                    "dizzy": 0.32 if day > 68 else 0.02},
     }
@@ -210,7 +212,7 @@ def _history(spec, enrolled):
     days = spec["history"]
     if days == 0:
         return [], [], []
-    rng = random.Random(f"sahachar-{spec['_id']}")
+    rng = random.Random(spec.get("rng_seed") or f"sahachar-{spec['_id']}")
     lang = spec["language"]
     hi = lang == "hi"
     values = {"name": spec["spoken_name"], "agent": "सहचर", "family": spec["family"][lang],
@@ -268,7 +270,11 @@ def _history(spec, enrolled):
         signs, lonely = [], rng.random() < s["lonely"]
         mood = max(1, min(5, round(rng.gauss(s["mood"], 0.6))))
         say("ai", texts.line("memory_question_generic", lang))
-        if rng.random() < s["dizzy"]:
+        dizzy_roll = rng.random()
+        forced_dizzy = day in s.get("dizzy_days", ()) and dizzy_roll >= s["dizzy"]
+        if forced_dizzy:
+            rng.random()  # the knee-pain draw this day would have used, so every later day stays the same
+        if dizzy_roll < s["dizzy"] or forced_dizzy:
             signs.append("dizziness")
             mood = min(mood, 3)
             say("elder", "थोड़ा चक्कर आ रहा है" if hi else "थोडी चक्कर येतेय")

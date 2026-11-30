@@ -19,7 +19,7 @@ def test_full_morning_call_is_saved():
     t = say("हाँ")
     assert t["step"] == "memory" and "घुटने" in t["text"]
     t = say("थोड़ा ठीक है")
-    assert t["step"] == "refill" and "चार" in t["text"]
+    assert t["step"] == "refill" and "तीन" in t["text"]
     t = say("हाँ")
     assert t["step"] == "open"
     t = say("दूध और ब्रेड खत्म हो गए")
@@ -29,7 +29,7 @@ def test_full_morning_call_is_saved():
     assert t["end"] is True
 
     elder = db.get().elders.find_one({"_id": "kaushalya"})
-    assert elder["medicine"]["tablets_left"] == 4
+    assert elder["medicine"]["tablets_left"] == 3
     call = db.get().calls.find_one({"_id": engine.STATE["call"]["id"]})
     assert call["medicine"] == "taken" and call["outcome"] == "completed" and len(call["transcript"]) > 5
     assert db.get().orders.count_documents({"elder_id": "kaushalya", "status": "placed"}) == 2
@@ -57,7 +57,9 @@ def test_keypad_after_two_unclear_answers():
 def test_rename_and_language_switch_persist():
     engine.start_call("kaushalya")
     say("नहीं ली")
-    say("ठीक है")  # a missed dose leaves 5 tablets, so no refill question: straight to "और कुछ?"
+    t = say("ठीक है")  # a missed dose leaves 4 tablets: the refill question comes first
+    assert t["step"] == "refill"
+    say("नहीं")
     t = say("क्या मैं तुम्हें राजू बुलाऊँ?")
     assert t["step"] == "rename_confirm"
     say("हाँ")
@@ -72,6 +74,7 @@ def test_family_name_is_rejected():
     engine.start_call("kaushalya")
     say("नहीं ली")
     say("ठीक है")
+    say("नहीं")  # no refill today
     t = say("क्या मैं तुम्हें अमित बुलाऊँ?")
     assert t["step"] == "rename_name"
 
