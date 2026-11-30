@@ -54,6 +54,8 @@ def claim_invites(user):
 
 
 def elder_ids_of(user):
+    if user.get("role") == "elder":
+        return [user["elder_id"]]
     return [l["elder_id"] for l in db.get().care_links.find({"user_id": user["_id"], "status": "active"}, {"elder_id": 1})]
 
 
@@ -71,5 +73,7 @@ def primary_helper(elder_id):
 def can_see(user, elder_id):
     if user.get("role") == "admin":
         return True
+    if user.get("role") == "elder":
+        return user.get("elder_id") == elder_id
     return bool(db.get().care_links.count_documents(
         {"user_id": user["_id"], "elder_id": elder_id, "status": "active"}, limit=1))

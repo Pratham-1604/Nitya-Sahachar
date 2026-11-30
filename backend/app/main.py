@@ -113,18 +113,12 @@ def me(user=Depends(auth.current_user)):
 
 @app.get("/api/demo-logins")
 def demo_logins():
-    """A handful of test accounts, shown on the login screen so judges can sign in.
-    Every elder still has a family login (seed.py); the rest are seen through the admin account."""
-    family = {e["family"]["email"]: {"email": e["family"]["email"], "password": seed.DEMO_PASSWORD,
-                                     "who": f"{e['family']['name']}, {e['name']}'s {e['family']['relation']} (day {e['history'] + 1})"}
-              for e in seed.ELDERS}
-    names = {e["_id"]: e["name"] for e in seed.ELDERS}
-    extra = {h["email"]: {"email": h["email"], "password": seed.DEMO_PASSWORD,
-                          "who": f"{h['name']}, helps " + " and ".join(f"{names[eid]} ({rel})" for eid, rel in h["links"])}
-             for h in seed.EXTRA_HELPERS}
-    everyone = {**family, **extra}
-    admin = {"email": seed.ADMIN_EMAIL, "password": seed.ADMIN_PASSWORD, "who": "Admin: all 8 elders, setup, run calls"}
-    return [admin] + [everyone[email] for email in seed.SHOWN_LOGINS]
+    """A handful of test accounts, shown by name on the login screen. Everyone else is seen through the admin account."""
+    names = {e["family"]["email"]: e["family"]["name"] for e in seed.ELDERS}
+    names |= {h["email"]: h["name"] for h in seed.EXTRA_HELPERS}
+    names |= {seed.elder_email(e["_id"]): f"{e['name']} (elder)" for e in seed.ELDERS}
+    return [{"email": seed.ADMIN_EMAIL, "password": seed.ADMIN_PASSWORD, "who": "Admin"}] + [
+        {"email": email, "password": seed.DEMO_PASSWORD, "who": names[email]} for email in seed.SHOWN_LOGINS]
 
 
 # ---------- what the family sees ----------
@@ -401,7 +395,7 @@ def _xml(body):
 
 
 @app.post("/twilio/answer")
-def twilio_answer(elder: str = "kamla"):
+def twilio_answer(elder: str = "kaushalya"):
     try:
         turn = engine.start_call(elder, "phone", "morning")
     except (engine.CallBusy, KeyError) as err:
@@ -434,7 +428,7 @@ def twilio_turn(silence: int = 0, Digits: Optional[str] = Form(None), RecordingU
 
 
 @app.post("/twilio/status")
-def twilio_status(elder: str = "kamla", CallStatus: Optional[str] = Form(None)):
+def twilio_status(elder: str = "kaushalya", CallStatus: Optional[str] = Form(None)):
     log.info("Twilio call status for %s: %s", elder, CallStatus)
     if CallStatus in ("no-answer", "busy", "failed", "canceled"):
         try:
@@ -451,7 +445,8 @@ def twilio_audio(audio_id: str):
     audio = speech.cached_audio(audio_id)
     if audio is None:
         raise HTTPException(404, "Unknown audio")
-    return Response(audio, media_type="audio/mpeg")
+    # The id is a fingerprint of the line and the voice, so the file never changes: let browsers keep it.
+    return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 # ---------- the dashboard (built React app) ----------

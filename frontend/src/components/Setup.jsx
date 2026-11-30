@@ -40,7 +40,7 @@ export default function Setup() {
           keys={["GEMINI_API_KEY", "GEMINI_MODEL"]} />
         <Service on={status.phone_calls_ready} name="Real phone calls" provider="Twilio"
           gives="“Call phone now” rings the demo elder's real phone, and the call appears live here."
-          without={`“Call phone now” rings Kamla's phone screen in the app instead: open ${window.location.origin}/#phone/kamla on a phone. Turn on real calls with PHONE_LINE=twilio (needs a paid Twilio account).`}
+          without={`“Call phone now” rings Kaushalya's phone screen in the app instead: open ${window.location.origin}/#phone/kaushalya on a phone. Turn on real calls with PHONE_LINE=twilio (needs a paid Twilio account).`}
           keys={[...Object.keys(parts), "PHONE_LINE"]} parts={{ ...parts, PHONE_LINE: status.phone_line === "twilio" }} />
       </ul>
 

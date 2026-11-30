@@ -1,18 +1,19 @@
 """Listening and speaking with Sarvam AI (Indian languages, code-mixed speech).
 
 speech_to_text: Sarvam saaras (REST, short clips).
-text_to_speech: Sarvam bulbul, MP3. Audio is cached by (text, language, pace): the call's fixed lines
-are generated once and then served instantly.
+text_to_speech: Sarvam bulbul, MP3, one line at a time. Every voiced line is kept (in memory and in MongoDB), so
+each line is paid for once: the fixed lines, a repeated question and a slow repeat are served from the cache.
 """
 
 import base64
 import hashlib
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
-from app import config
+from app import clock, config, db
 
 log = logging.getLogger("sahachar.speech")
 
@@ -22,8 +23,7 @@ STT_MODEL = "saaras:v3"
 TTS_MODEL = "bulbul:v3"
 LANG_CODES = {"hi": "hi-IN", "mr": "mr-IN", "en": "en-IN"}
 
-_audio_cache = {}  # id -> mp3 bytes
-_audio_ids = {}  # (text, lang, pace) -> id
+_audio_cache = {}  # id -> mp3 bytes (MongoDB keeps them across restarts)
 
 
 class SpeechError(Exception):
@@ -59,13 +59,16 @@ def speech_to_text(audio_bytes, filename="turn.wav", mime="audio/wav"):
     return response.json().get("transcript", "").strip(), round(time.monotonic() - started, 2)
 
 
+def _voice_settings():
+    """How Sahachar sounds. Part of every cached line's id, so changing the voice never plays an old recording."""
+    voice = {"model": TTS_MODEL, "speech_sample_rate": 24000}
+    if config.SARVAM_SPEAKER:
+        voice["speaker"] = config.SARVAM_SPEAKER
+    return voice
+
+
 def _tts_request(text, lang, pace):
-    body = {
-        "text": text,
-        "language_code": LANG_CODES.get(lang, "hi-IN"),
-        "model": TTS_MODEL,
-        "output_audio_codec": "mp3",
-    }
+    body = {"text": text, "language_code": LANG_CODES.get(lang, "hi-IN"), "output_audio_codec": "mp3", **_voice_settings()}
     if pace:
         body["pace"] = pace
     response = httpx.post(TTS_URL, headers=_headers(), json=body, timeout=30)
@@ -77,12 +80,18 @@ def _tts_request(text, lang, pace):
     return response
 
 
+def _audio_id(text, lang, pace):
+    voice = "|".join(f"{k}={v}" for k, v in sorted(_voice_settings().items()))
+    return hashlib.sha1(f"{voice}|{lang}|{pace}|{text}".encode()).hexdigest()[:20]
+
+
 def text_to_speech(text, lang="hi", pace=None):
-    """Return (audio id, mp3 bytes). Cached, so a repeated line costs nothing."""
-    key = (text, lang, pace)
-    if key in _audio_ids:
-        audio_id = _audio_ids[key]
-        return audio_id, _audio_cache[audio_id]
+    """Return (audio id, mp3 bytes) for one line. Each line is voiced by Sarvam only once, ever:
+    it is kept in memory and in MongoDB (collection voice_cache), so repeats and restarts cost nothing."""
+    audio_id = _audio_id(text, lang, pace)
+    audio = cached_audio(audio_id)
+    if audio is not None:
+        return audio_id, audio
     if not available():
         raise SpeechError("SARVAM_API_KEY is not set")
     try:
@@ -92,11 +101,32 @@ def text_to_speech(text, lang="hi", pace=None):
     if response.status_code != 200:
         raise SpeechError(f"Sarvam TTS error {response.status_code}: {response.text[:200]}")
     audio = b"".join(base64.b64decode(a) for a in response.json().get("audios", []))
-    audio_id = hashlib.sha1(f"{text}|{lang}|{pace}".encode()).hexdigest()[:16]
     _audio_cache[audio_id] = audio
-    _audio_ids[key] = audio_id
+    try:
+        db.get().voice_cache.update_one(
+            {"_id": audio_id},
+            {"$set": {"audio": audio, "text": text, "lang": lang, "pace": pace, "created_at": clock.now()}},
+            upsert=True)
+    except Exception as err:  # the call still works; the line is just voiced again next time
+        log.warning("Could not save the voiced line: %s", err)
+    log.info("Sarvam TTS: voiced %d characters", len(text))
     return audio_id, audio
 
 
+def speak_lines(lines, lang="hi", pace=None):
+    """Audio ids for several lines, in order. Lines not heard before are voiced at the same time, not one by one."""
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(lambda line: text_to_speech(line, lang, pace)[0], lines))
+
+
 def cached_audio(audio_id):
-    return _audio_cache.get(audio_id)
+    audio = _audio_cache.get(audio_id)
+    if audio is None:
+        try:
+            saved = db.get().voice_cache.find_one({"_id": audio_id}, {"audio": 1})
+        except Exception:
+            saved = None
+        if saved:
+            audio = bytes(saved["audio"])
+            _audio_cache[audio_id] = audio
+    return audio

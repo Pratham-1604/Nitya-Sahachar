@@ -148,8 +148,8 @@ function PhoneBar({ elderId, name }) {
   return (
     <section className="phone-bar" aria-label={`${name}'s phone screen`}>
       <p>
-        <strong>{name}'s phone screen:</strong> open <a href={`#phone/${elderId}`} target="_blank" rel="noreferrer">{link}</a> on
-        any phone, logged in, then ring it.
+        <strong>{name}'s phone:</strong> on any phone, log in as <code>{elderId}@example.com</code> (password{" "}
+        <code>demo1234</code>), or open <a href={`#phone/${elderId}`} target="_blank" rel="noreferrer">{link}</a>. Then ring it.
       </p>
       <button className="button" onClick={ring}>Ring {name}'s phone</button>
       {note && <small role="status">{note}</small>}

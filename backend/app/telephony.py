@@ -76,8 +76,9 @@ def _speak_xml(turn):
         return ""
     if speech.available():
         try:
-            audio_id, _ = speech.text_to_speech(turn["text"], turn["lang"], turn.get("pace"))
-            return f"<Play>{escape(config.PUBLIC_BASE_URL)}/twilio/audio/{audio_id}.mp3</Play>"
+            ids = speech.speak_lines(turn.get("parts") or [turn["text"]], turn["lang"], turn.get("pace"))
+            base = escape(config.PUBLIC_BASE_URL)
+            return "".join(f"<Play>{base}/twilio/audio/{audio_id}.mp3</Play>" for audio_id in ids)
         except speech.SpeechError as err:
             log.warning("Sarvam TTS failed, using Twilio's voice: %s", err)
     return f'<Say language="hi-IN">{escape(turn["text"])}</Say>'

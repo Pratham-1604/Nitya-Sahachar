@@ -12,8 +12,8 @@ def latest_messages(elder_id, n=10):
 
 
 def test_full_morning_call_is_saved():
-    t = engine.start_call("kamla")
-    assert t["step"] == "med" and "कमला जी" in t["text"]
+    t = engine.start_call("kaushalya")
+    assert t["step"] == "med" and "कौशल्या जी" in t["text"]
     t = say("हाँ ले ली")
     assert t["step"] == "med_readback"
     t = say("हाँ")
@@ -28,25 +28,25 @@ def test_full_morning_call_is_saved():
     t = say("बस")
     assert t["end"] is True
 
-    elder = db.get().elders.find_one({"_id": "kamla"})
+    elder = db.get().elders.find_one({"_id": "kaushalya"})
     assert elder["medicine"]["tablets_left"] == 4
     call = db.get().calls.find_one({"_id": engine.STATE["call"]["id"]})
     assert call["medicine"] == "taken" and call["outcome"] == "completed" and len(call["transcript"]) > 5
-    assert db.get().orders.count_documents({"elder_id": "kamla", "status": "placed"}) == 2
-    assert any(m["kind"] == "summary" for m in latest_messages("kamla", 3))
+    assert db.get().orders.count_documents({"elder_id": "kaushalya", "status": "placed"}) == 2
+    assert any(m["kind"] == "summary" for m in latest_messages("kaushalya", 3))
 
 
 def test_emergency_alerts_family_and_resumes():
-    engine.start_call("kamla")
+    engine.start_call("kaushalya")
     t = say("मला चक्कर येतंय")
     assert t["step"] == "emergency_confirm"
-    assert any(m["level"] == "urgent" for m in latest_messages("kamla", 3))
+    assert any(m["level"] == "urgent" for m in latest_messages("kaushalya", 3))
     t = say("नाही")
     assert t["step"] == "med"
 
 
 def test_keypad_after_two_unclear_answers():
-    engine.start_call("kamla")
+    engine.start_call("kaushalya")
     say("ब्लब्ल")
     t = say("क्ष")
     assert t["keypad"] is True
@@ -55,7 +55,7 @@ def test_keypad_after_two_unclear_answers():
 
 
 def test_rename_and_language_switch_persist():
-    engine.start_call("kamla")
+    engine.start_call("kaushalya")
     say("नहीं ली")
     say("ठीक है")  # a missed dose leaves 5 tablets, so no refill question: straight to "और कुछ?"
     t = say("क्या मैं तुम्हें राजू बुलाऊँ?")
@@ -64,12 +64,12 @@ def test_rename_and_language_switch_persist():
     t = say("मराठीत बोल")
     assert t["step"] == "lang_confirm" and t["lang"] == "mr"
     say("हो")
-    elder = db.get().elders.find_one({"_id": "kamla"})
+    elder = db.get().elders.find_one({"_id": "kaushalya"})
     assert elder["agent_name"] == "राजू" and elder["language"] == "mr"
 
 
 def test_family_name_is_rejected():
-    engine.start_call("kamla")
+    engine.start_call("kaushalya")
     say("नहीं ली")
     say("ठीक है")
     t = say("क्या मैं तुम्हें अमित बुलाऊँ?")
@@ -83,8 +83,9 @@ def test_two_unanswered_calls_alert_family():
 
 
 def test_silence_repeats_then_keypad_then_ends():
-    engine.start_call("kamla")
-    assert engine.handle(silence=True)["pace"] == engine.SLOW_PACE
+    first = engine.start_call("kaushalya")
+    repeat = engine.handle(silence=True)  # the question again, same words and pace: the same recording, no new TTS
+    assert repeat["parts"] == first["parts"][-1:] and repeat["pace"] == first["pace"]
     assert engine.handle(silence=True)["keypad"] is True
     assert engine.handle(silence=True)["end"] is True
 

@@ -60,7 +60,7 @@ export default function AddElder({ onAdded, onCancel }) {
 
         <VoiceInput
           prompt="Speak about them"
-          example="My mother Kamla Patil, 72, lives in Jalna, speaks Hindi, takes Telma 40 for BP once a day"
+          example="My mother Kaushalya Patil, 72, lives in Jalna, speaks Hindi, takes Telma 40 for BP once a day"
           onFields={fillFrom}
         />
 
@@ -91,7 +91,7 @@ export default function AddElder({ onAdded, onCancel }) {
           <fieldset>
             <legend>More details (optional, add any time)</legend>
             <div className="fields">
-              <Field label="Name in Hindi or Marathi" value={form.name_local} onChange={set("name_local")} placeholder="e.g. कमला" />
+              <Field label="Name in Hindi or Marathi" value={form.name_local} onChange={set("name_local")} placeholder="e.g. कौशल्या" />
               <Field label="Age" type="number" min={50} max={110} value={form.age} onChange={set("age")} />
               <Field label="Town or city" value={form.city} onChange={set("city")} />
               <Field label="Phone number" type="tel" value={form.phone} onChange={set("phone")} placeholder="+91" />
