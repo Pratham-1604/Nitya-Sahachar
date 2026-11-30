@@ -251,7 +251,8 @@ def start_call(elder_id, channel="simulated", kind="morning", use_llm=True):
         }
         STATE["no_answer_count"] = 0
         label = "📞 Morning call" if kind == "morning" else "📲 Elder called in"
-        _log("system", f"{label} · {'real phone' if channel == 'phone' else 'simulated'} · Day {STATE['day']}")
+        line = {"phone": "real phone", "browser": "phone screen"}.get(channel, "simulated")
+        _log("system", f"{label} · {line} · Day {STATE['day']}")
 
         if STATE["elder"]["consent"] == "pending":
             turn = _say([_line("consent")], "consent")

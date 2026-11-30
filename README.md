@@ -44,7 +44,17 @@ through the admin account. Each also has a family login (`<name>@example.com` fo
 - **Kamla (day 90)** takes her medicine more regularly over time.
 - **Ramesh (day 90)** mentions dizziness more in the last three weeks, which shows up as "Act soon".
 
-As admin, press **Run this morning's calls** to have the agent call everyone. Without Twilio the calls are simulated through the same call flow, and the results appear on each family page.
+As admin, press **Run this morning's calls** to have the agent call everyone. The calls are simulated through the same call flow, and the results appear on each family page.
+
+**Talk to Sahachar yourself: the phone screen.** Kamla is the demo elder, and you play her:
+1. On a phone, open **`<this server>/#phone/kamla`** and log in (as admin). It shows Kamla's phone, waiting for a call.
+2. On the laptop, log in as admin, open Kamla and press **Ring Kamla's phone** (or "Call phone now", or
+   `POST /api/admin/elders/kamla/call` in `/docs`). The phone rings.
+3. Answer and talk in Hindi. Sahachar speaks with Sarvam's voice, listens until you stop talking, and replies through the
+   same call flow as a real phone call. The keypad works too (1 = yes, 2 = no). The dashboard follows the call live.
+
+Any elder's phone screen works the same way (`#phone/ramesh` speaks Marathi). Without a Sarvam key, the browser's own
+voice reads Sahachar's lines and you type your answers.
 
 **Or trigger it from the API:** open **http://localhost:3000/docs** and follow these steps:
 1. Run `POST /api/login` with `{"email": "admin@example.com", "password": "admin1234"}`. This sets the login cookie for the page.
@@ -61,9 +71,24 @@ Copy `.env.example` to `.env`. Every value is optional.
 | `MONGODB_URI` | Your own database, e.g. **MongoDB Atlas (free tier)** for a deployed app. Without it, docker compose's MongoDB is used |
 | `SARVAM_API_KEY` | Sarvam listening and speaking in Hindi and Marathi on real calls |
 | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Gemini understanding of free speech and companion chat. Warning words are still checked in code |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `DEMO_ELDER_PHONE`, `PUBLIC_BASE_URL` | **Real phone calls**: "Call phone now" (Kamla) rings `DEMO_ELDER_PHONE`, and the call shows up live in the dashboard |
+| `PHONE_LINE=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `DEMO_ELDER_PHONE`, `PUBLIC_BASE_URL` | **Real phone calls**: "Call phone now" (Kamla) rings `DEMO_ELDER_PHONE` instead of the phone screen, and the call shows up live in the dashboard |
 
 `PUBLIC_BASE_URL` must be a public https address of this server, so Twilio can reach it (the Cloud Run URL, or a tunnel locally).
+A Twilio **trial** account can't run Sahachar's call: it only allows Twilio's sample call flows and blocks recording.
+Real calls need a paid Twilio account, with calls to India turned on in Geo permissions.
+
+---
+
+### Deploy (Google Cloud Run)
+
+```bash
+PROJECT=your-gcp-project ./deploy.sh
+```
+
+[deploy.sh](deploy.sh) builds the Dockerfile on Cloud Build, passes the keys from `.env` to Cloud Run (without printing
+them) and sets `PUBLIC_BASE_URL` to the service's own address, so Twilio can reach it. It scales to zero when idle and
+runs at most one copy, because a live call is kept in memory. `MONGODB_URI` must point at MongoDB Atlas, and Atlas
+Network Access must allow Cloud Run (0.0.0.0/0).
 
 ---
 
@@ -116,9 +141,10 @@ backend/app/rules.py      rule-based understanding + warning-word safety net
 backend/app/llm.py        Gemini structured reading
 backend/app/speech.py     Sarvam speech-to-text and text-to-speech
 backend/app/telephony.py  Twilio outbound calls and TwiML
+backend/app/browser_phone.py  the elder's phone in a browser (#phone/<elder>): ring, answer, talk, hang up
 backend/app/texts.py      every spoken line in Hindi and Marathi (gender-neutral for the AI)
 backend/app/main.py       API routes, Twilio webhooks, serves the dashboard
 frontend/src/components/  Login, Signup, AddElder, VoiceInput, CarePanel, Overview, ElderPage, Charts, CallHistory,
-                          FamilyFeed, LiveCall, Setup
+                          FamilyFeed, LiveCall, Setup, PhoneScreen (the elder's phone)
 docs/idea.md              the idea, research and technical design
 ```

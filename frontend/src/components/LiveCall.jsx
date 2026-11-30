@@ -39,7 +39,7 @@ export default function LiveCall({ elderId, onUpdate, showIdle = false }) {
     <section className="live-call" aria-label="Call in progress">
       <div className="live-head">
         <span className="on-air">
-          <i /> {call.channel === "phone" ? "On the phone now" : "Simulated call now"}
+          <i /> {{ phone: "On the phone now", browser: "On the phone screen now" }[call.channel] || "Simulated call now"}
         </span>
         <strong>{call.elder_name}</strong>
       </div>

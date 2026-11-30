@@ -4,12 +4,14 @@ import AddElder from "./components/AddElder.jsx";
 import ElderPage from "./components/ElderPage.jsx";
 import Login from "./components/Login.jsx";
 import Overview from "./components/Overview.jsx";
+import PhoneScreen from "./components/PhoneScreen.jsx";
 import { CallWaves } from "./components/Motion.jsx";
 import Setup from "./components/Setup.jsx";
 
 // Who is logged in decides what they see:
 // - admin:  everyone (People) and Setup
 // - helper: nobody yet -> "Who will Sahachar call?"; one person -> their page; several -> the list
+// - anyone:  #phone/<elder> is that elder's phone screen, where Sahachar's call rings
 // The view lives in the address (#people, #setup, #add, #elder/kamla) so a link opens it directly.
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = checking, null = logged out
@@ -31,6 +33,12 @@ export default function App() {
 
   if (user === undefined) return <Loading />;
   if (user === null) return <Login onLoggedIn={setUser} />;
+
+  // The elder's phone screen (#phone/kamla): full screen, no dashboard around it.
+  if (view.startsWith("phone/")) {
+    const id = view.slice(6);
+    return <PhoneScreen key={id} elderId={id} onClose={() => go(`elder/${id}`)} />;
+  }
 
   const isAdmin = user.role === "admin";
   const mine = user.elder_ids || [];

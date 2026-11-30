@@ -7,7 +7,7 @@ The results land in MongoDB like any other call, so the dashboard updates.
 
 import random
 
-from app import db, engine, telephony
+from app import browser_phone, db, engine, telephony
 
 # What each elder tends to say. Probabilities match their story in seed.py.
 PERSONAS = {
@@ -35,11 +35,15 @@ def run_morning_calls():
 
 
 def call_elder(elder_id):
-    """Ring the real phone for the demo elder (if Twilio is set up), otherwise simulate the call."""
+    """Ring the demo elder's phone, otherwise simulate the call.
+    The demo elder's phone is a real phone (PHONE_LINE=twilio) or the phone screen in the app (#phone/<elder>)."""
     elder = db.get().elders.find_one({"_id": elder_id})
-    if elder.get("phone_mode") == "real" and telephony.configured():
-        sid = telephony.place_call(elder_id)
-        return {"elder": elder["name"], "result": "ringing the real phone", "sid": sid}
+    if elder.get("phone_mode") == "real":
+        if telephony.configured():
+            sid = telephony.place_call(elder_id)
+            return {"elder": elder["name"], "result": "ringing the real phone", "sid": sid}
+        browser_phone.ring(elder_id)
+        return {"elder": elder["name"], "result": f"ringing the phone screen (open #phone/{elder_id})"}
     return {"elder": elder["name"], "result": simulate_call(elder_id, elder["language"])}
 
 

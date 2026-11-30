@@ -29,6 +29,9 @@ TWILIO_FROM_NUMBER = _env("TWILIO_FROM_NUMBER")
 DEMO_ELDER_PHONE = _env("DEMO_ELDER_PHONE")
 # The public https address Twilio uses to reach this server (Cloud Run URL or a tunnel).
 PUBLIC_BASE_URL = _env("PUBLIC_BASE_URL").rstrip("/")
+# Which phone the demo elder's call rings: "browser" (a phone screen in the app, at #phone/<elder>) or
+# "twilio" (a real phone call; needs the Twilio keys above and a paid Twilio account).
+PHONE_LINE = _env("PHONE_LINE", "browser").lower()
 
 # Database. docker-compose runs a local MongoDB; for a deployed app, use MongoDB Atlas (free tier).
 MONGODB_URI = _env("MONGODB_URI", "mongodb://localhost:27017")
@@ -48,6 +51,7 @@ def status():
         "twilio": bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER and DEMO_ELDER_PHONE),
         "public_url": bool(PUBLIC_BASE_URL),
         "gemini_model": GEMINI_MODEL if GEMINI_API_KEY else None,
+        "phone_line": PHONE_LINE,
         # Each part of the phone-call setup, so the Setup screen can say exactly what is missing.
         "twilio_parts": {
             "TWILIO_ACCOUNT_SID": bool(TWILIO_ACCOUNT_SID),

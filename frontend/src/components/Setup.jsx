@@ -40,8 +40,8 @@ export default function Setup() {
           keys={["GEMINI_API_KEY", "GEMINI_MODEL"]} />
         <Service on={status.phone_calls_ready} name="Real phone calls" provider="Twilio"
           gives="“Call phone now” rings the demo elder's real phone, and the call appears live here."
-          without="Calls are simulated for everyone."
-          keys={Object.keys(parts)} parts={parts} />
+          without={`“Call phone now” rings Kamla's phone screen in the app instead: open ${window.location.origin}/#phone/kamla on a phone. Turn on real calls with PHONE_LINE=twilio (needs a paid Twilio account).`}
+          keys={[...Object.keys(parts), "PHONE_LINE"]} parts={{ ...parts, PHONE_LINE: status.phone_line === "twilio" }} />
       </ul>
 
       <h3 className="section-title">Running the morning calls</h3>
@@ -56,8 +56,8 @@ export default function Setup() {
 
       <p className="setup-note">
         For real calls, <code>PUBLIC_BASE_URL</code> must be this server's public https address (for example the Cloud Run
-        URL) so Twilio can reach it. On a Twilio trial account, add the demo phone as a verified caller ID and turn on calls
-        to India in Geo permissions.
+        URL) so Twilio can reach it. A Twilio trial account can't run Sahachar's call (it blocks recording and custom call
+        flows), so real calls need a paid account with calls to India turned on in Geo permissions.
       </p>
     </main>
   );

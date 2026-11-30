@@ -24,7 +24,8 @@ class TelephonyError(Exception):
 
 
 def configured():
-    return config.status()["twilio"] and bool(config.PUBLIC_BASE_URL)
+    """Real phone calls are on: PHONE_LINE=twilio and every Twilio setting is there."""
+    return config.PHONE_LINE == "twilio" and config.status()["twilio"] and bool(config.PUBLIC_BASE_URL)
 
 
 def _auth():
@@ -38,17 +39,16 @@ def place_call(elder_id):
     if not config.PUBLIC_BASE_URL:
         raise TelephonyError("PUBLIC_BASE_URL is not set: Twilio needs a public https address to reach this server")
     base = config.PUBLIC_BASE_URL
-    data = [
-        ("To", config.DEMO_ELDER_PHONE),
-        ("From", config.TWILIO_FROM_NUMBER),
-        ("Url", f"{base}/twilio/answer?elder={elder_id}"),
-        ("Method", "POST"),
-        ("StatusCallback", f"{base}/twilio/status?elder={elder_id}"),
-        ("StatusCallbackMethod", "POST"),
-        ("StatusCallbackEvent", "answered"),
-        ("StatusCallbackEvent", "completed"),
-        ("Timeout", "25"),
-    ]
+    data = {
+        "To": config.DEMO_ELDER_PHONE,
+        "From": config.TWILIO_FROM_NUMBER,
+        "Url": f"{base}/twilio/answer?elder={elder_id}",
+        "Method": "POST",
+        "StatusCallback": f"{base}/twilio/status?elder={elder_id}",
+        "StatusCallbackMethod": "POST",
+        "StatusCallbackEvent": ["answered", "completed"],  # a list is sent as the field repeated
+        "Timeout": "25",
+    }
     try:
         response = httpx.post(f"{API.format(sid=config.TWILIO_ACCOUNT_SID)}/Calls.json", data=data, auth=_auth(), timeout=20)
     except httpx.HTTPError as err:

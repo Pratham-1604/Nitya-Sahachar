@@ -81,6 +81,7 @@ export default function ElderPage({ elderId, isAdmin, onBack }) {
         <JourneyBar day={day} />
       </Reveal>
 
+      {isAdmin && <PhoneBar elderId={elderId} name={elder.name} />}
       <LiveCall elderId={elderId} onUpdate={load} />
 
       <Reveal i={2} as="nav" className="page-tabs" aria-label={`${elder.name}'s sections`}>
@@ -129,6 +130,30 @@ export default function ElderPage({ elderId, isAdmin, onBack }) {
         {tab === "care" && care}
       </div>
     </main>
+  );
+}
+
+// Admin only: where this elder's phone screen is, and a button to ring it.
+function PhoneBar({ elderId, name }) {
+  const [note, setNote] = useState(null);
+  const link = `${window.location.origin}/#phone/${elderId}`;
+  async function ring() {
+    try {
+      await api.ring(elderId);
+      setNote(`Ringing ${name}'s phone screen…`);
+    } catch (err) {
+      setNote(err.message);
+    }
+  }
+  return (
+    <section className="phone-bar" aria-label={`${name}'s phone screen`}>
+      <p>
+        <strong>{name}'s phone screen:</strong> open <a href={`#phone/${elderId}`} target="_blank" rel="noreferrer">{link}</a> on
+        any phone, logged in, then ring it.
+      </p>
+      <button className="button" onClick={ring}>Ring {name}'s phone</button>
+      {note && <small role="status">{note}</small>}
+    </section>
   );
 }
 

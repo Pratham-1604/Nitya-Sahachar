@@ -57,5 +57,20 @@ export const api = {
   status: () => request("/api/status"),
   runMorningCalls: () => post("/api/admin/morning-calls"),
   callElder: (id) => post(`/api/admin/elders/${id}/call`),
+  ring: (id) => post(`/api/admin/elders/${id}/ring`),
+
+  // the elder's phone, in a browser (#phone/<id>)
+  phone: (id) => request(`/api/phone/${id}`),
+  phoneAnswer: (id) => post(`/api/phone/${id}/answer`),
+  phoneDecline: (id) => post(`/api/phone/${id}/decline`),
+  phoneHangup: (id) => post(`/api/phone/${id}/hangup`),
+  phoneTurn: (id, { audio, text, digit, silence }) => {
+    const form = new FormData();
+    if (audio) form.append("audio", audio, audio.type.includes("mp4") ? "turn.mp4" : "turn.webm");
+    if (text) form.append("text", text);
+    if (digit) form.append("digit", digit);
+    if (silence) form.append("silence", "true");
+    return request(`/api/phone/${id}/turn`, { method: "POST", body: form });
+  },
   noAnswer: (id) => post(`/api/admin/elders/${id}/no-answer`),
 };

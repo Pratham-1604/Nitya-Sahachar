@@ -18,7 +18,8 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import accounts, auth, care, config, db, engine, insights, llm, seed, simulate, speech, telephony, voice_forms
+from app import (accounts, auth, browser_phone, care, config, db, engine, insights, llm, seed, simulate, speech,
+                 telephony, voice_forms)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("sahachar")
@@ -298,6 +299,82 @@ def admin_call_one(elder_id: str, user=Depends(_admin)):
         raise HTTPException(409, str(err)) from err
     except telephony.TelephonyError as err:
         raise HTTPException(400, str(err)) from err
+
+
+@app.post("/api/admin/elders/{elder_id}/ring")
+def admin_ring(elder_id: str, user=Depends(_admin)):
+    """Ring this elder's phone screen in the app (#phone/<elder_id>), for any elder."""
+    _elder_or_404(elder_id, user)
+    if engine.call_active():
+        raise HTTPException(409, "A call is already in progress")
+    browser_phone.ring(elder_id)
+    return {"ringing": elder_id}
+
+
+# ---------- the elder's phone, in a browser (see browser_phone.py) ----------
+
+@app.get("/api/phone/{elder_id}")
+def phone_status(elder_id: str, user=Depends(auth.current_user)):
+    elder = _elder_or_404(elder_id, user)
+    return {
+        "elder": {"name": elder["name"], "spoken_name": elder.get("spoken_name"), "language": elder["language"]},
+        "caller": elder.get("agent_name") or "Sahachar",
+        "ringing": browser_phone.is_ringing(elder_id),
+        "in_call": browser_phone.in_call(elder_id),
+        "can_ring": user["role"] == "admin",
+        "listens": speech.available(),  # without Sarvam, the person types instead of speaking
+    }
+
+
+@app.post("/api/phone/{elder_id}/answer")
+def phone_answer(elder_id: str, user=Depends(auth.current_user)):
+    _elder_or_404(elder_id, user)
+    try:
+        return browser_phone.answer(elder_id)
+    except engine.CallBusy as err:
+        raise HTTPException(409, str(err)) from err
+
+
+@app.post("/api/phone/{elder_id}/decline")
+def phone_decline(elder_id: str, user=Depends(auth.current_user)):
+    _elder_or_404(elder_id, user)
+    try:
+        browser_phone.decline(elder_id)
+    except engine.CallBusy:
+        pass
+    return {"ok": True}
+
+
+@app.post("/api/phone/{elder_id}/turn")
+def phone_turn(elder_id: str, audio: Optional[UploadFile] = File(None), text: Optional[str] = Form(None),
+               digit: Optional[str] = Form(None), silence: bool = Form(False), user=Depends(auth.current_user)):
+    """The elder's answer: a recording, typed text, a keypad digit, or silence. Returns what was heard and the reply."""
+    _elder_or_404(elder_id, user)
+    if not browser_phone.in_call(elder_id):
+        raise HTTPException(409, "This call has ended")
+    heard = (text or "").strip()
+    if audio is not None:
+        try:
+            heard, _ = speech.speech_to_text(audio.file.read(), audio.filename or "turn.webm",
+                                             audio.content_type or "audio/webm")
+        except speech.SpeechError as err:
+            log.warning("Could not transcribe the answer: %s", err)
+            heard = ""
+    if digit:
+        reply = browser_phone.turn(digit=digit[0])
+    elif silence:
+        reply = browser_phone.turn(silence=True)
+    else:
+        reply = browser_phone.turn(text=heard)
+    return {"heard": heard, "reply": reply}
+
+
+@app.post("/api/phone/{elder_id}/hangup")
+def phone_hangup(elder_id: str, user=Depends(auth.current_user)):
+    _elder_or_404(elder_id, user)
+    if browser_phone.in_call(elder_id):
+        browser_phone.hang_up()
+    return {"ok": True}
 
 
 @app.post("/api/admin/elders/{elder_id}/no-answer")
