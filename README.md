@@ -19,9 +19,10 @@ Open **http://localhost:3000** and log in with a test account (they are listed o
 | Who | Email | Password |
 |---|---|---|
 | Admin: all 8 elders, setup, run calls | `admin@example.com` | `admin1234` |
-| Amit, Kamla's son (day 90, the real-phone demo) | `amit@example.com` | `demo1234` |
-| Anjali, care volunteer: helps **Kamla and Vasant** | `anjali@example.com` | `demo1234` |
+| Amit, Kaushalya's son (day 90, the real-phone demo) | `amit@example.com` | `demo1234` |
+| Anjali, care volunteer: helps **Kaushalya and Vasant** | `anjali@example.com` | `demo1234` |
 | Kavita, Sushila's daughter (day 1, first call asks permission) | `kavita@example.com` | `demo1234` |
+| Kaushalya, the elder: the phone screen, where Sahachar's call rings | `kaushalya@example.com` | `demo1234` |
 
 The other elders (Ganesh day 4, Fatima day 14, Prakash day 30, Vasant day 45, Shanta day 60, Ramesh day 90) are seen
 through the admin account. Each also has a family login (`<name>@example.com` for the family member in
@@ -29,7 +30,7 @@ through the admin account. Each also has a family login (`<name>@example.com` fo
 
 **Registration works in steps and can be done by voice:**
 1. **Create an account:** name, email and password only.
-2. **Who will Sahachar call?** Press the mic and describe them in Hindi, Marathi or English, for example "My mother Kamla Patil, 72, lives in Jalna, speaks Hindi, takes Telma 40 for BP once a day". Sarvam transcribes it and Gemini fills in the form; check it, then save. Only name, relation and language are required.
+2. **Who will Sahachar call?** Press the mic and describe them in Hindi, Marathi or English, for example "My mother Kaushalya Patil, 72, lives in Jalna, speaks Hindi, takes Telma 40 for BP once a day". Sarvam transcribes it and Gemini fills in the form; check it, then save. Only name, relation and language are required.
 3. **Details on a need basis:** the elder's page asks for what's missing and says why, for example a neighbour (needed before Sahachar can alert someone nearby) or the medicine (needed for the daily check and refills). Each card can be filled by voice too.
 
 **Elders and helpers are many-to-many:** one elder can have several helpers, and one helper can look after several elders. Add a helper by email from the elder's page. If they don't have an account yet, they're connected as soon as they sign up with that email.
@@ -41,24 +42,27 @@ through the admin account. Each also has a family login (`<name>@example.com` fo
 - **Prakash (day 30)** is forming the habit with a new diabetes medicine.
 - **Vasant (day 45)** is hard of hearing, often misses calls and uses the keypad.
 - **Shanta (day 60)** feels less lonely, and her mood is rising.
-- **Kamla (day 90)** takes her medicine more regularly over time.
+- **Kaushalya (day 90)** takes her medicine more regularly over time.
 - **Ramesh (day 90)** mentions dizziness more in the last three weeks, which shows up as "Act soon".
 
 As admin, press **Run this morning's calls** to have the agent call everyone. The calls are simulated through the same call flow, and the results appear on each family page.
 
-**Talk to Sahachar yourself: the phone screen.** Kamla is the demo elder, and you play her:
-1. On a phone, open **`<this server>/#phone/kamla`** and log in (as admin). It shows Kamla's phone, waiting for a call.
-2. On the laptop, log in as admin, open Kamla and press **Ring Kamla's phone** (or "Call phone now", or
-   `POST /api/admin/elders/kamla/call` in `/docs`). The phone rings.
+**Talk to Sahachar yourself: the phone screen.** Kaushalya is the demo elder, and you play her:
+1. On a phone, log in as **`kaushalya@example.com`** (password `demo1234`). Kaushalya's login opens only her phone, waiting
+   for a call. (Or open `<this server>/#phone/kaushalya` logged in as admin.) Tap "Turn on sound and microphone".
+2. On the laptop, log in as admin, open Kaushalya and press **Ring Kaushalya's phone** (or "Call phone now", or
+   `POST /api/admin/elders/kaushalya/call` in `/docs`). The phone rings.
 3. Answer and talk in Hindi. Sahachar speaks with Sarvam's voice, listens until you stop talking, and replies through the
    same call flow as a real phone call. The keypad works too (1 = yes, 2 = no). The dashboard follows the call live.
 
-Any elder's phone screen works the same way (`#phone/ramesh` speaks Marathi). Without a Sarvam key, the browser's own
+Every elder has a login like this (`ramesh@example.com` speaks Marathi). Calls are started only from the admin side.
+Each line Sahachar says is voiced by Sarvam once and saved in MongoDB (`voice_cache`), so a repeated question,
+a slow repeat or a restart never pays for the same line twice. Without a Sarvam key, the browser's own
 voice reads Sahachar's lines and you type your answers.
 
 **Or trigger it from the API:** open **http://localhost:3000/docs** and follow these steps:
 1. Run `POST /api/login` with `{"email": "admin@example.com", "password": "admin1234"}`. This sets the login cookie for the page.
-2. Run `POST /api/admin/morning-calls` to call everyone, or `POST /api/admin/elders/{id}/call` for one elder (`sushila`, `ganesh`, `fatima`, `prakash`, `vasant`, `shanta`, `kamla` or `ramesh`).
+2. Run `POST /api/admin/morning-calls` to call everyone, or `POST /api/admin/elders/{id}/call` for one elder (`sushila`, `ganesh`, `fatima`, `prakash`, `vasant`, `shanta`, `kaushalya` or `ramesh`).
 
 **Starting over:** delete the data in MongoDB (for example, drop the `sahachar` database) and refresh the page. The test data is seeded again.
 
@@ -70,8 +74,9 @@ Copy `.env.example` to `.env`. Every value is optional.
 |---|---|
 | `MONGODB_URI` | Your own database, e.g. **MongoDB Atlas (free tier)** for a deployed app. Without it, docker compose's MongoDB is used |
 | `SARVAM_API_KEY` | Sarvam listening and speaking in Hindi and Marathi on real calls |
+| `SARVAM_SPEAKER` | Sahachar's voice: one of Sarvam bulbul:v3's speakers (for example `shubh`, `ritu`, `priya`, `anand`). Empty means Sarvam's default |
 | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Gemini understanding of free speech and companion chat. Warning words are still checked in code |
-| `PHONE_LINE=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `DEMO_ELDER_PHONE`, `PUBLIC_BASE_URL` | **Real phone calls**: "Call phone now" (Kamla) rings `DEMO_ELDER_PHONE` instead of the phone screen, and the call shows up live in the dashboard |
+| `PHONE_LINE=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `DEMO_ELDER_PHONE`, `PUBLIC_BASE_URL` | **Real phone calls**: "Call phone now" (Kaushalya) rings `DEMO_ELDER_PHONE` instead of the phone screen, and the call shows up live in the dashboard |
 
 `PUBLIC_BASE_URL` must be a public https address of this server, so Twilio can reach it (the Cloud Run URL, or a tunnel locally).
 A Twilio **trial** account can't run Sahachar's call: it only allows Twilio's sample call flows and blocks recording.

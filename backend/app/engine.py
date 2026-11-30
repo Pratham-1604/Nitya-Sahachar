@@ -170,30 +170,36 @@ def _call():
     return STATE.get("call")
 
 
-def _turn(text, step, expects, end=False, lang=None, pace=None, keypad=False):
+def _turn(text, step, expects, end=False, lang=None, pace=None, keypad=False, parts=None):
+    """What Sahachar says next. `parts` are its separate lines: each is voiced (and cached) on its own,
+    so a line heard before, like a repeated question, never costs a new text-to-speech request."""
     call = _call()
+    parts = parts or ([text] if text else [])
     lang = lang or _lang()
     pace = pace or (SLOW_PACE if call and call.get("louder") else DEFAULT_PACE)
     if call:
         call.update(step=step, expects=expects, keypad=keypad)
         if not end:
-            call["question_text"] = text
+            call["question_text"] = text  # the whole turn, as context for understanding the answer
+            call["ask"] = parts[-1] if parts else text  # just the question, for repeating it
+            call["ask_pace"] = pace
             call["question_lang"] = lang
         else:
             call["active"] = False
             call["ended_at"] = _now()
     _log("ai", text, step=step, lang=lang)
-    return {"text": text, "lang": lang, "pace": pace, "expects": expects, "end": end, "keypad": keypad, "step": step}
+    return {"text": text, "parts": parts, "lang": lang, "pace": pace, "expects": expects, "end": end, "keypad": keypad,
+            "step": step}
 
 
 def _say(lines, step, lang=None, end=False, keypad=False, pace=None):
-    text = " ".join(x for x in lines if x)
+    parts = [x for x in lines if x]
     expects = "yesno" if step in YESNO_STEPS else ("none" if end else "open")
-    return _turn(text, step, expects, end=end, lang=lang, keypad=keypad, pace=pace)
+    return _turn(" ".join(parts), step, expects, end=end, lang=lang, keypad=keypad, pace=pace, parts=parts)
 
 
 def _ended():
-    return {"text": "", "lang": "hi", "pace": DEFAULT_PACE, "expects": "none", "end": True, "keypad": False, "step": "ended"}
+    return {"text": "", "parts": [], "lang": "hi", "pace": DEFAULT_PACE, "expects": "none", "end": True, "keypad": False, "step": "ended"}
 
 
 def _blank_reading(**kw):
@@ -243,7 +249,7 @@ def start_call(elder_id, channel="simulated", kind="morning", use_llm=True):
             return _ended()
         STATE["call"] = {
             "id": f"{elder_id}-{uuid.uuid4().hex[:8]}", "channel": channel, "kind": kind, "active": True,
-            "started_at": _now(), "step": None, "expects": None, "question_text": "", "question_lang": _lang(),
+            "started_at": _now(), "step": None, "expects": None, "question_text": "", "ask": "", "question_lang": _lang(),
             "fails": 0, "silences": 0, "keypad": False, "louder": False, "refill_asked": False, "med_reasked": False,
             "chatting": False, "pending": {}, "resume": None, "last_reading": None,
             "report": {"medicine": None, "health": None, "orders": [], "notes": [], "signs": [], "lonely": False,
@@ -350,7 +356,7 @@ def _handle(text, digit, silence):
             return _dispatch(_blank_reading(intent="yes_no", yes_no="yes" if digit == "1" else "no", confidence=1.0), "")
         if call["expects"] == "yesno":
             return _say([_line("keypad")], call["step"], keypad=True)
-        return _say([call["question_text"]], call["step"])
+        return _say([call["ask"]], call["step"])
 
     text = (text or "").strip()
     _log("elder", text or "(nothing heard)")
@@ -365,13 +371,13 @@ def _handle(text, digit, silence):
     if reading["intent"] == "emergency" and call["step"] not in ("emergency_confirm", "redflag_confirm"):
         if reading["confidence"] >= 0.7:
             return _emergency(text)
-        call["resume"] = (call["question_text"], call["step"], call["question_lang"])
+        call["resume"] = (call["ask"], call["step"], call["question_lang"])
         call["pending"]["symptom"] = text
         return _say([_line("redflag_confirm")], "redflag_confirm")
 
     if reading["intent"] == "louder":
         call["louder"] = True
-        return _say([_line("louder"), call["question_text"]], call["step"], lang=call["question_lang"])
+        return _say([_line("louder"), call["ask"]], call["step"], lang=call["question_lang"])
 
     if reading["confidence"] < 0.6:
         return _on_unclear()
@@ -440,7 +446,8 @@ def _on_silence():
     call = _call()
     call["silences"] += 1
     if call["silences"] == 1:
-        return _say([call["question_text"]], call["step"], lang=call["question_lang"], pace=SLOW_PACE)
+        # The same recording as before (same words, same pace), so repeating costs no new text-to-speech.
+        return _say([call["ask"]], call["step"], lang=call["question_lang"], pace=call["ask_pace"])
     if call["silences"] == 2:
         if call["expects"] == "yesno":
             return _say([_line("keypad")], call["step"], keypad=True)
@@ -650,7 +657,7 @@ def _propose_name(name):
 def _emergency(symptom_text):
     call = _call()
     if call["step"] not in ("emergency_confirm", "redflag_confirm"):
-        call["resume"] = (call["question_text"], call["step"], call["question_lang"])
+        call["resume"] = (call["ask"], call["step"], call["question_lang"])
     family = STATE["contacts"]["family"]["name"]
     nb = (STATE["contacts"].get("neighbour") or {}).get("name")
     who = f"{family} and {nb}" if nb else family

@@ -37,7 +37,7 @@ every morning. They may speak Hindi, Marathi, English or a mix. Extract only wha
 - relation is how the SPEAKER is related to the elder ("my mother" said by a man is "son", by a woman "daughter";
   if the speaker's gender is unclear, leave relation empty). Allowed: {relations}.
 - language: the language the elder is comfortable in, "hi" (Hindi) or "mr" (Marathi). Leave empty if not said.
-- name_local: the elder's name in Devanagari if you can write it confidently, e.g. "Kamla" -> "कमला".
+- name_local: the elder's name in Devanagari if you can write it confidently, e.g. "Kaushalya" -> "कौशल्या".
 - medicine_name: brand or medicine name; condition: what it's for (BP, diabetes, heart, thyroid...).
 - dose_per_day: tablets per day as a number ("twice a day" = 2); tablets_left only if they said how many are at home.
 Return JSON only. The description:

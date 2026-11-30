@@ -17,6 +17,8 @@ def _env(name, default=""):
 
 # Speech (Sarvam): speech-to-text and text-to-speech in Indian languages.
 SARVAM_API_KEY = _env("SARVAM_API_KEY")
+# Sahachar's voice: one of Sarvam bulbul:v3's speakers (e.g. shubh, ritu, priya, anand). Empty = Sarvam's default.
+SARVAM_SPEAKER = _env("SARVAM_SPEAKER").lower()
 
 # Understanding (Gemini). Without it, a rule-based understanding layer is used.
 GEMINI_API_KEY = _env("GEMINI_API_KEY")

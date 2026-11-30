@@ -11,8 +11,9 @@ import Setup from "./components/Setup.jsx";
 // Who is logged in decides what they see:
 // - admin:  everyone (People) and Setup
 // - helper: nobody yet -> "Who will Sahachar call?"; one person -> their page; several -> the list
-// - anyone:  #phone/<elder> is that elder's phone screen, where Sahachar's call rings
-// The view lives in the address (#people, #setup, #add, #elder/kamla) so a link opens it directly.
+// - elder:  their own phone screen, where Sahachar's call rings (no link needed)
+// - anyone:  #phone/<elder> is that elder's phone screen too
+// The view lives in the address (#people, #setup, #add, #elder/kaushalya) so a link opens it directly.
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = checking, null = logged out
   const [view, setView] = useState(viewFromAddress());
@@ -34,12 +35,6 @@ export default function App() {
   if (user === undefined) return <Loading />;
   if (user === null) return <Login onLoggedIn={setUser} />;
 
-  // The elder's phone screen (#phone/kamla): full screen, no dashboard around it.
-  if (view.startsWith("phone/")) {
-    const id = view.slice(6);
-    return <PhoneScreen key={id} elderId={id} onClose={() => go(`elder/${id}`)} />;
-  }
-
   const isAdmin = user.role === "admin";
   const mine = user.elder_ids || [];
   const openId = view.startsWith("elder/") ? view.slice(6) : null;
@@ -55,6 +50,17 @@ export default function App() {
     await api.logout().catch(() => {});
     window.location.hash = "";
     setUser(null);
+  }
+
+  // An elder's own login opens their phone screen straight away: no link to type, nothing else to find.
+  if (user.role === "elder") {
+    return <PhoneScreen elderId={user.elder_ids[0]} onClose={logout} closeLabel="Log out" />;
+  }
+
+  // The elder's phone screen (#phone/kaushalya): full screen, no dashboard around it.
+  if (view.startsWith("phone/")) {
+    const id = view.slice(6);
+    return <PhoneScreen key={id} elderId={id} onClose={() => go(`elder/${id}`)} />;
   }
 
   async function added(id) {

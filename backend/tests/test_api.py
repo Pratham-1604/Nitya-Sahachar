@@ -21,16 +21,16 @@ def test_wrong_password_is_refused():
 def test_family_sees_only_their_elder():
     client = client_as("amit@example.com", seed.DEMO_PASSWORD)
     elders = client.get("/api/elders").json()
-    assert [e["id"] for e in elders] == ["kamla"]
+    assert [e["id"] for e in elders] == ["kaushalya"]
     assert client.get("/api/elders/ramesh").status_code == 403
 
 
 def test_history_compares_day_1_30_and_latest():
     client = client_as("amit@example.com", seed.DEMO_PASSWORD)
-    data = client.get("/api/elders/kamla").json()
+    data = client.get("/api/elders/kaushalya").json()
     first, _, latest = data["compare"]
     assert data["day"] == 90 and len(data["weekly"]) == 13
-    assert latest["medicine_pct"] > first["medicine_pct"]  # Kamla's story: adherence improves
+    assert latest["medicine_pct"] > first["medicine_pct"]  # Kaushalya's story: adherence improves
 
 
 def test_ramesh_shows_dizziness_as_a_sign_to_watch():
@@ -52,10 +52,10 @@ def test_elders_are_at_different_stages():
     elders = {e["id"]: e for e in admin.get("/api/elders").json()}
     assert elders["sushila"]["day"] == 1 and elders["sushila"]["stage"]["name"] == "Just joined"
     assert elders["ganesh"]["stage"]["name"] == "First week"
-    assert elders["prakash"]["day"] == 30 and elders["kamla"]["day"] == 90
+    assert elders["prakash"]["day"] == 30 and elders["kaushalya"]["day"] == 90
     short = admin.get("/api/elders/ganesh").json()
     assert [c["label"] for c in short["compare"]] == ["So far"]
-    assert [c["label"] for c in admin.get("/api/elders/kamla").json()["compare"]] == ["First week", "Around day 30", "Latest week"]
+    assert [c["label"] for c in admin.get("/api/elders/kaushalya").json()["compare"]] == ["First week", "Around day 30", "Latest week"]
 
 
 def test_first_call_for_a_new_elder_asks_permission():
@@ -98,8 +98,8 @@ def test_a_call_works_before_medicine_and_neighbour_are_known():
 
 def test_helpers_and_elders_are_many_to_many():
     anjali = client_as("anjali@example.com", seed.DEMO_PASSWORD)
-    assert sorted(e["id"] for e in anjali.get("/api/elders").json()) == ["kamla", "vasant"]
-    helpers = {h["name"] for h in anjali.get("/api/elders/kamla").json()["helpers"]}
+    assert sorted(e["id"] for e in anjali.get("/api/elders").json()) == ["kaushalya", "vasant"]
+    helpers = {h["name"] for h in anjali.get("/api/elders/kaushalya").json()["helpers"]}
     assert helpers == {"Amit", "Anjali"}
     kavita = client_as("kavita@example.com", seed.DEMO_PASSWORD)
     assert {h["name"] for h in kavita.get("/api/elders/sushila").json()["helpers"]} == {"Kavita", "Rahul"}
@@ -107,8 +107,8 @@ def test_helpers_and_elders_are_many_to_many():
 
 def test_invited_helper_is_connected_on_sign_up():
     amit = client_as("amit@example.com", seed.DEMO_PASSWORD)
-    r = amit.post("/api/elders/kamla/helpers", json={"name": "Pooja", "email": "pooja@example.com", "relation": "daughter-in-law"})
+    r = amit.post("/api/elders/kaushalya/helpers", json={"name": "Pooja", "email": "pooja@example.com", "relation": "daughter-in-law"})
     assert r.json()["result"] == "invited"
     pooja = TestClient(app)
     pooja.post("/api/signup", json={"name": "Pooja", "email": "pooja@example.com", "password": "longenough"})
-    assert pooja.get("/api/me").json()["elder_ids"] == ["kamla"]
+    assert pooja.get("/api/me").json()["elder_ids"] == ["kaushalya"]

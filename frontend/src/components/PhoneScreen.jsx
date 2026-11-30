@@ -11,7 +11,7 @@ import { CallWaves } from "./Motion.jsx";
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 const SPEECH_LANG = { hi: "hi-IN", mr: "mr-IN", en: "en-IN" };
 
-export default function PhoneScreen({ elderId, onClose }) {
+export default function PhoneScreen({ elderId, onClose, closeLabel = "Dashboard" }) {
   const [info, setInfo] = useState(null);
   const [phase, setPhase] = useState("idle"); // idle | ringing | speaking | listening | thinking | ended
   const [lines, setLines] = useState([]); // what was said, newest last
@@ -26,6 +26,7 @@ export default function PhoneScreen({ elderId, onClose }) {
 
   const sound = useRef(null); // { ctx, analyser, stream } once sound and mic are on
   const playing = useRef(null); // the reply being spoken, so a key press can cut it short
+  const voiced = useRef(new Map()); // recording url -> decoded audio, so a line heard before plays instantly
   const listening = useRef(null); // the answer being recorded
   const turnNo = useRef(0); // each new turn makes older, unfinished ones stop quietly
   const phaseRef = useRef(phase);
@@ -167,34 +168,60 @@ export default function PhoneScreen({ elderId, onClose }) {
     }
   }
 
+  // Speak a reply: Sarvam's recording of each line, one after another. Lines heard before are already on the
+  // phone (decoded once), so a repeated question costs nothing. Without recordings, the browser's own voice reads it.
   function speak(reply) {
     stopSpeaking();
     if (!reply.text) return Promise.resolve();
     return new Promise(async (done) => {
+      let stopped = false;
+      let current = null;
+      playing.current = { stop: () => { stopped = true; current?.stop(); done(); } };
       const ctx = sound.current?.ctx;
-      if (reply.audio_url && ctx) {
+      const urls = reply.audio_urls || [];
+      if (urls.length && ctx) {
         try {
-          const data = await (await fetch(reply.audio_url)).arrayBuffer();
-          const source = ctx.createBufferSource();
-          source.buffer = await ctx.decodeAudioData(data);
-          source.connect(ctx.destination);
-          source.onended = done;
-          playing.current = { stop: () => { source.onended = null; source.stop(); done(); } };
-          source.start();
-          return;
+          const buffers = await Promise.all(urls.map((url) => decoded(ctx, url)));
+          for (const buffer of buffers) {
+            if (stopped) return;
+            await new Promise((next) => {
+              const source = ctx.createBufferSource();
+              source.buffer = buffer;
+              source.connect(ctx.destination);
+              source.onended = next;
+              current = { stop: () => { source.onended = null; try { source.stop(); } catch { /* already ended */ } next(); } };
+              source.start();
+            });
+          }
+          return done();
         } catch {
           /* fall back to the browser's voice */
         }
       }
+      if (stopped) return;
       if (!window.speechSynthesis) return done();
       const utterance = new SpeechSynthesisUtterance(reply.text);
       utterance.lang = SPEECH_LANG[reply.lang] || "hi-IN";
       utterance.rate = 0.95;
       utterance.onend = done;
       utterance.onerror = done;
-      playing.current = { stop: () => { utterance.onend = null; window.speechSynthesis.cancel(); done(); } };
+      current = { stop: () => { utterance.onend = null; window.speechSynthesis.cancel(); } };
       window.speechSynthesis.speak(utterance);
     });
+  }
+
+  async function decoded(ctx, url) {
+    if (!voiced.current.has(url)) {
+      const loading = fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((data) => ctx.decodeAudioData(data))
+        .catch((err) => {
+          voiced.current.delete(url); // try again next time
+          throw err;
+        });
+      voiced.current.set(url, loading);
+    }
+    return voiced.current.get(url);
   }
 
   function stopSpeaking() {
@@ -283,7 +310,7 @@ export default function PhoneScreen({ elderId, onClose }) {
     <div className={`phone phone-${phase}`}>
       <div className="phone-body">
         <header className="phone-top">
-          <button className="phone-back" onClick={onClose}>Dashboard</button>
+          <button className="phone-back" onClick={onClose}>{closeLabel}</button>
           <span>{info ? `${info.elder.name}'s phone` : "Phone"}</span>
         </header>
 

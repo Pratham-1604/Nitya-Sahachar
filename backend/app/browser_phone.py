@@ -72,16 +72,17 @@ def hang_up():
 
 
 def _spoken(reply):
-    """Add Sarvam's voice for the reply. Without Sarvam, the browser's own voice reads `text` instead."""
+    """Add Sarvam's voice for the reply, one recording per line (played in order). Lines voiced before come
+    from the cache. Without Sarvam (or if it fails), `audio_urls` is empty and the browser's own voice reads `text`."""
     _last_turn["at"] = clock.now()
-    audio_url = None
-    if reply.get("text") and speech.available():
+    audio_urls = []
+    if reply.get("parts") and speech.available():
         try:
-            audio_id, _ = speech.text_to_speech(reply["text"], reply["lang"], reply.get("pace"))
-            audio_url = f"/twilio/audio/{audio_id}.mp3"
+            ids = speech.speak_lines(reply["parts"], reply["lang"], reply.get("pace"))
+            audio_urls = [f"/twilio/audio/{audio_id}.mp3" for audio_id in ids]
         except speech.SpeechError:
             pass
-    return {**reply, "audio_url": audio_url}
+    return {**reply, "audio_urls": audio_urls}
 
 
 def _hang_up_if_left_open():

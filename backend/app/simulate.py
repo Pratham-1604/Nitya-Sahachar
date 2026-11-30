@@ -17,7 +17,7 @@ PERSONAS = {
                "request": ("आज मैच में क्या हुआ?", 0.3)},
     "prakash": {"answer": 0.92, "taken": 0.85, "dizzy": 0.0, "lonely": 0.05, "keypad": 0.0,
                 "request": ("दूध और ब्रेड खत्म हो गए", 0.3)},
-    "kamla": {"answer": 0.95, "taken": 0.93, "dizzy": 0.0, "lonely": 0.05, "keypad": 0.0,
+    "kaushalya": {"answer": 0.95, "taken": 0.93, "dizzy": 0.0, "lonely": 0.05, "keypad": 0.0,
               "request": ("दूध और ब्रेड खत्म हो गए", 0.5)},
     "ramesh": {"answer": 0.75, "taken": 0.9, "dizzy": 0.35, "lonely": 0.1, "keypad": 0.0, "request": None},
     "shanta": {"answer": 0.95, "taken": 0.85, "dizzy": 0.0, "lonely": 0.15, "keypad": 0.0,
@@ -49,7 +49,7 @@ def call_elder(elder_id):
 
 def simulate_call(elder_id, lang, rng=None):
     rng = rng or random.Random()
-    p = PERSONAS.get(elder_id, PERSONAS["kamla"])
+    p = PERSONAS.get(elder_id, PERSONAS["kaushalya"])
     if rng.random() > p["answer"]:
         engine.no_answer(elder_id)
         return "no answer"

@@ -10,7 +10,7 @@ The cast, one per stage, so the dashboard tells a story:
 - Prakash (day 30)  first month: new diabetes medicine, the habit is forming (55% -> 85%).
 - Vasant  (day 45)  hard of hearing: misses calls, uses the keypad.
 - Shanta  (day 60)  two months: loneliness easing, mood rising.
-- Kamla   (day 90)  three months: BP medicine taken more regularly (60% -> 93%). The real-phone demo elder.
+- Kaushalya   (day 90)  three months: BP medicine taken more regularly (60% -> 93%). The real-phone demo elder.
 - Ramesh  (day 90)  three months: dizziness mentions rising in the last three weeks: "Act soon".
 Each elder's history ends yesterday; today's call is made live (admin button, API, or a real phone call).
 """
@@ -24,7 +24,12 @@ DEMO_PASSWORD = "demo1234"
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "admin1234"
 # The logins listed on the login screen (besides admin): the live-call family, a helper of two elders, and day 1.
-SHOWN_LOGINS = ["amit@example.com", "anjali@example.com", "kavita@example.com"]
+SHOWN_LOGINS = ["amit@example.com", "anjali@example.com", "kavita@example.com", "kaushalya@example.com"]
+
+
+def elder_email(elder_id):
+    """Each elder's own login. It opens only their phone screen, where Sahachar's call rings."""
+    return f"{elder_id}@example.com"
 
 
 def _person(name, hi, mr=None):
@@ -81,8 +86,8 @@ ELDERS = [
         "memory": {"en": "talked about her old school", "hi": "पुराने स्कूल की बात हुई थी", "mr": "जुन्या शाळेबद्दल बोललो होतो"},
     },
     {
-        "_id": "kamla", "history": 89, "consent": "given", "phone_mode": "real",
-        "name": "Kamla", "spoken_name": "कमला", "full_name": "Kamla Patil", "age": 72, "city": "Jalna", "language": "hi",
+        "_id": "kaushalya", "history": 89, "consent": "given", "phone_mode": "real",
+        "name": "Kaushalya", "spoken_name": "कौशल्या", "full_name": "Kaushalya Patil", "age": 72, "city": "Jalna", "language": "hi",
         "family": {**_person("Amit", "अमित"), "relation": "son", "lives_in": "Pune", "email": "amit@example.com"},
         "neighbour": _person("Sunita", "सुनीता"),
         "medicine": {"name": "Telma 40", "condition": "BP", "dose_per_day": 1, "tablets_left": 5},
@@ -109,7 +114,7 @@ def _story(elder_id, day, t):
         "prakash": {"answer": 0.92, "taken": 0.55 + 0.30 * t, "mood": 3.7, "lonely": 0.05},
         "vasant": {"answer": 0.68, "taken": 0.75, "mood": 3.5, "lonely": 0.2, "dizzy": 0.03, "keypad": 0.45},
         "shanta": {"answer": 0.94, "taken": 0.85, "mood": 2.6 + 1.6 * t, "lonely": 0.6 - 0.45 * t, "keypad": 0.03},
-        "kamla": {"answer": 0.93, "taken": 0.60 + 0.33 * t, "mood": 3.8 + 0.4 * t, "lonely": 0.12 - 0.08 * t,
+        "kaushalya": {"answer": 0.93, "taken": 0.60 + 0.33 * t, "mood": 3.8 + 0.4 * t, "lonely": 0.12 - 0.08 * t,
                   "dizzy": 0.0, "knee": 0.35 * (1 - t)},
         "ramesh": {"answer": 0.74 if day > 75 else 0.95, "taken": 0.90, "mood": 3.2 if day > 68 else 4.0,
                    "dizzy": 0.32 if day > 68 else 0.02},
@@ -121,7 +126,7 @@ def _story(elder_id, day, t):
 # Sushila has two children helping; Anjali, a care volunteer in Jalna, looks after two elders.
 EXTRA_HELPERS = [
     {"email": "rahul@example.com", "name": "Rahul", "links": [("sushila", "son")]},
-    {"email": "anjali@example.com", "name": "Anjali", "links": [("kamla", "care volunteer"), ("vasant", "care volunteer")]},
+    {"email": "anjali@example.com", "name": "Anjali", "links": [("kaushalya", "care volunteer"), ("vasant", "care volunteer")]},
 ]
 
 
@@ -133,7 +138,8 @@ def ensure_seeded():
     missing = [spec for spec in ELDERS if spec["_id"] not in existing]
     has_admin = database.users.count_documents({"email": ADMIN_EMAIL}, limit=1)
     links_ready = database.care_links.count_documents({"email": EXTRA_HELPERS[-1]["email"]}, limit=1)
-    if not missing and has_admin and links_ready:
+    elders_can_log_in = database.users.count_documents({"email": elder_email(ELDERS[-1]["_id"])}, limit=1)
+    if not missing and has_admin and links_ready and elders_can_log_in:
         return False
     db.ensure_indexes()
     if not has_admin:
@@ -160,14 +166,18 @@ def ensure_seeded():
         user = _ensure_user(helper["email"], helper["name"])
         for elder_id, relation in helper["links"]:
             care.link(elder_id, user, relation)
+    for spec in ELDERS:
+        _ensure_user(elder_email(spec["_id"]), spec["name"], role="elder", elder_id=spec["_id"])
     return True
 
 
-def _ensure_user(email, name):
+def _ensure_user(email, name, role="family", elder_id=None):
     user = db.get().users.find_one({"email": email})
     if user:
         return user
-    user = {"email": email, "name": name, "role": "family", "password_hash": auth.hash_password(DEMO_PASSWORD)}
+    user = {"email": email, "name": name, "role": role, "password_hash": auth.hash_password(DEMO_PASSWORD)}
+    if elder_id:
+        user["elder_id"] = elder_id
     user["_id"] = db.get().users.insert_one(user).inserted_id
     return user
 
@@ -276,7 +286,7 @@ def _history(spec, enrolled):
             say("elder", "नहीं, बस बात कर ली" if hi else "नको, बोलून बरं वाटलं")
 
         call_orders = []
-        if spec["_id"] == "kamla" and day % 7 == 3:
+        if spec["_id"] == "kaushalya" and day % 7 == 3:
             order = _order(spec, when, started, [{"key": "milk", "qty": 2}, {"key": "bread", "qty": 1}], 112)
             orders.append(order)
             call_orders.append(order["_id"])

@@ -18,7 +18,7 @@ def test_place_call_builds_a_valid_twilio_request(monkeypatch):
         return httpx.Response(201, json={"sid": "CA1"})
 
     monkeypatch.setattr(telephony.httpx, "post", fake_post)
-    assert telephony.place_call("kamla") == "CA1"
+    assert telephony.place_call("kaushalya") == "CA1"
     assert "To=%2B919800000000" in sent["body"]
     assert "StatusCallbackEvent=answered&StatusCallbackEvent=completed" in sent["body"]
-    assert "elder%3Dkamla" in sent["body"]
+    assert "elder%3Dkaushalya" in sent["body"]
