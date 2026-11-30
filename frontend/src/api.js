@@ -62,6 +62,7 @@ export const api = {
   // the elder's phone, in a browser (#phone/<id>)
   phone: (id) => request(`/api/phone/${id}`),
   phoneAnswer: (id) => post(`/api/phone/${id}/answer`),
+  phoneCallSahachar: (id) => post(`/api/phone/${id}/call-sahachar`),
   phoneDecline: (id) => post(`/api/phone/${id}/decline`),
   phoneHangup: (id) => post(`/api/phone/${id}/hangup`),
   phoneTurn: (id, { audio, text, digit, silence }) => {

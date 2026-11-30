@@ -22,6 +22,7 @@ export default function PhoneScreen({ elderId, onClose }) {
   const [error, setError] = useState(null);
   const [startedAt, setStartedAt] = useState(null);
   const [now, setNow] = useState(Date.now());
+  const [soundOn, setSoundOn] = useState(false);
 
   const sound = useRef(null); // { ctx, analyser, stream } once sound and mic are on
   const playing = useRef(null); // the reply being spoken, so a key press can cut it short
@@ -109,15 +110,18 @@ export default function PhoneScreen({ elderId, onClose }) {
     if (text) setLines((all) => [...all.slice(-5), { who, text, id: `${Date.now()}-${Math.random()}` }]);
   }
 
-  async function answer() {
+  // Answering a ring and calling Sahachar start the same way; only the opening differs
+  // (the morning check-in, or "बोलिए?" and an open chat).
+  async function answer(start = api.phoneAnswer) {
     setError(null);
     await switchOn();
+    setSoundOn(true);
     setLines([]);
     setStartedAt(Date.now());
     setNow(Date.now());
     setPhase("thinking");
     try {
-      runTurn(await api.phoneAnswer(elderId));
+      runTurn(await start(elderId));
     } catch (err) {
       setError(err.message);
       setPhase("idle");
@@ -262,10 +266,12 @@ export default function PhoneScreen({ elderId, onClose }) {
     }, 5000);
   }
 
-  async function ringMe() {
+  // Calls are started only from the admin dashboard (or the API). Here, one tap just lets the ring be heard
+  // and asks for the microphone ahead of the call.
+  async function turnOnSound() {
     setError(null);
-    await switchOn(); // so the ring can be heard
-    await api.ring(elderId).catch((err) => setError(err.message));
+    await switchOn();
+    setSoundOn(true);
   }
 
   const inCall = ["speaking", "listening", "thinking"].includes(phase);
@@ -347,18 +353,21 @@ export default function PhoneScreen({ elderId, onClose }) {
         <footer className="phone-actions">
           {phase === "idle" && (
             <>
+              <button className="call-sahachar" onClick={() => answer(api.phoneCallSahachar)}>
+                <PhoneIcon /> Call Sahachar
+              </button>
               <p className="phone-help">
-                Leave this screen open. When Sahachar calls {info?.elder.name || "this person"} from the dashboard or the API, it rings here.
+                Call any time to talk. Leave this screen open, and Sahachar's morning call rings here too.
               </p>
-              {info?.can_ring && (
-                <button className="button" onClick={ringMe}>Call me now</button>
+              {!soundOn && (
+                <button className="button" onClick={turnOnSound}>Turn on sound and microphone</button>
               )}
             </>
           )}
           {phase === "ringing" && (
             <>
               <button className="round decline" onClick={decline} aria-label="Decline"><PhoneIcon /></button>
-              <button className="round accept" onClick={answer} aria-label="Answer"><PhoneIcon /></button>
+              <button className="round accept" onClick={() => answer()} aria-label="Answer"><PhoneIcon /></button>
             </>
           )}
           {inCall && (

@@ -321,7 +321,6 @@ def phone_status(elder_id: str, user=Depends(auth.current_user)):
         "caller": elder.get("agent_name") or "Sahachar",
         "ringing": browser_phone.is_ringing(elder_id),
         "in_call": browser_phone.in_call(elder_id),
-        "can_ring": user["role"] == "admin",
         "listens": speech.available(),  # without Sarvam, the person types instead of speaking
     }
 
@@ -331,6 +330,16 @@ def phone_answer(elder_id: str, user=Depends(auth.current_user)):
     _elder_or_404(elder_id, user)
     try:
         return browser_phone.answer(elder_id)
+    except engine.CallBusy as err:
+        raise HTTPException(409, str(err)) from err
+
+
+@app.post("/api/phone/{elder_id}/call-sahachar")
+def phone_call_sahachar(elder_id: str, user=Depends(auth.current_user)):
+    """The elder calls Sahachar from the phone screen, to talk whenever they like."""
+    _elder_or_404(elder_id, user)
+    try:
+        return browser_phone.call_sahachar(elder_id)
     except engine.CallBusy as err:
         raise HTTPException(409, str(err)) from err
 

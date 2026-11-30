@@ -48,13 +48,14 @@ def speech_to_text(audio_bytes, filename="turn.wav", mime="audio/wav"):
             STT_URL,
             headers=_headers(),
             data={"model": STT_MODEL, "language_code": "unknown"},
-            files={"file": (filename, audio_bytes, mime)},
+            # Sarvam rejects a codec suffix: browsers record "audio/webm;codecs=opus", Sarvam wants "audio/webm".
+            files={"file": (filename, audio_bytes, mime.split(";")[0].strip())},
             timeout=30,
         )
     except httpx.HTTPError as err:
         raise SpeechError(f"Could not reach Sarvam: {err}") from err
     if response.status_code != 200:
-        raise SpeechError(f"Sarvam STT error {response.status_code}: {response.text[:200]}")
+        raise SpeechError(f"Sarvam STT error {response.status_code}: {response.text[:600]}")
     return response.json().get("transcript", "").strip(), round(time.monotonic() - started, 2)
 
 

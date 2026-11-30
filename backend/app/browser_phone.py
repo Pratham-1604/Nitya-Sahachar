@@ -3,6 +3,7 @@
 How a call goes:
 1. The dashboard (or the API) rings an elder: `ring(elder_id)`.
 2. A phone with the app open at #phone/<elder_id> sees the ring and shows an incoming call.
+   Or the elder calls Sahachar from that screen to chat: `call_sahachar(elder_id)`.
 3. The person holding it answers. Then, turn by turn: the browser records the answer, Sarvam turns it into
    text, the call flow (engine.py, the same one real phone calls use) decides the reply, and Sarvam speaks it.
 
@@ -48,6 +49,12 @@ def in_call(elder_id):
 def answer(elder_id):
     _rings.pop(elder_id, None)
     return _spoken(engine.start_call(elder_id, "browser", "morning"))
+
+
+def call_sahachar(elder_id):
+    """The elder calls Sahachar to talk, any time: a greeting, then an open chat (no morning check-in)."""
+    _rings.pop(elder_id, None)
+    return _spoken(engine.start_call(elder_id, "browser", "inbound"))
 
 
 def decline(elder_id):
