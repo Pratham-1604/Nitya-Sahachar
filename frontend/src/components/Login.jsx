@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import LoginHero from "./LoginHero.jsx";
-import { CallWaves } from "./Motion.jsx";
+import { SahacharMark } from "./Motion.jsx";
 import Signup from "./Signup.jsx";
 
 // Email + password. The test accounts are listed underneath; picking one fills the form.
@@ -38,7 +38,7 @@ export default function Login({ onLoggedIn }) {
       <div className="login-side">
       <div className="login-card">
         <h1>
-          <CallWaves size={34} /> Nitya Sahachar
+          <SahacharMark size={34} /> Nitya Sahachar
         </h1>
         <p className="login-lede">
           Every morning Sahachar phones your parent, on any phone, in their own language. Log in to see how they are doing.

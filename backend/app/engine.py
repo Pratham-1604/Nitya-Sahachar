@@ -12,6 +12,7 @@ new family messages and orders. So the dashboard always reads the latest data st
 
 import copy
 import logging
+import re
 import threading
 import uuid
 from datetime import date, datetime, timezone
@@ -21,6 +22,8 @@ from app import catalog, clock, db, llm, rules, texts
 log = logging.getLogger("sahachar.engine")
 LOCK = threading.RLock()
 
+# Yes/no questions about something Sahachar offered; if the elder moves on to chat, the offer is dropped.
+CONFIRM_STEPS = {"order_confirm", "rename_confirm", "lang_confirm", "elderline_confirm", "oos_confirm"}
 YESNO_STEPS = {
     "consent", "med", "med_readback", "refill", "order_confirm", "rename_confirm", "lang_confirm",
     "elderline_confirm", "oos_confirm", "emergency_confirm", "redflag_confirm",
@@ -64,6 +67,7 @@ def _load(elder_id):
         "elder_id": elder_id,
         "day": (clock.today() - enrolled).days + 1,
         "elder": {k: elder[k] for k in ("name", "spoken_name", "full_name", "language", "agent_name", "consent")},
+        "profile": {"age": elder.get("age"), "city": elder.get("city")},
         "contacts": elder["contacts"],
         "medicine": elder["medicine"],
         "memory": elder.get("memory", []),
@@ -205,7 +209,7 @@ def _ended():
 def _blank_reading(**kw):
     base = {
         "intent": "unclear", "yes_no": None, "items": [], "new_name": None, "target_language": None,
-        "symptom": None, "chat_reply": None, "health_note_en": None, "health_note_hi": None,
+        "symptom": None, "chat_reply": None, "lonely": False, "health_note_en": None, "health_note_hi": None,
         "health_note_mr": None, "confidence": 0.0,
     }
     base.update(kw)
@@ -325,9 +329,12 @@ def _read(text):
     rule = rules.interpret(text, "open" if call["step"] in ("open", "rename_name") else call["step"])
     reading, seconds = (None, 0.0)
     if STATE.get("use_llm"):
-        reading, seconds = llm.read_turn(text, call["step"], call["expects"], _lang(), call["question_text"])
+        reading, seconds = llm.read_turn(text, call["step"], call["expects"], _lang(), call["question_text"],
+                                         _conversation_context())
     if reading is None:
         return rule, "rules", 0.0
+    if reading.get("chat_reply"):
+        reading["chat_reply"] = _respectful(reading["chat_reply"])
     # Safety net: a warning word found by the rules always counts, whatever the model said.
     if rule["symptom"] and reading["intent"] != "emergency":
         reading.update(intent="emergency", symptom=rule["symptom"], confidence=max(reading["confidence"], 0.9))
@@ -337,6 +344,43 @@ def _read(text):
     if reading["intent"] == "rename" and not reading.get("new_name"):
         reading["new_name"] = rule["new_name"]
     return reading, "gemini", seconds
+
+
+def _conversation_context():
+    """What Gemini needs to talk like a companion: who the elder is, and everything said before this turn."""
+    lang = _lang()
+    family = STATE["contacts"].get("family") or {}
+    elder = {
+        "name": STATE["elder"]["spoken_name"],
+        **{k: v for k, v in STATE.get("profile", {}).items() if v},
+        "family": f"{family.get(lang) or family.get('name')} ({family.get('relation')}, {family.get('lives_in')})"
+                  if family else None,
+        "daily_medicine": (STATE["medicine"] or {}).get("name"),
+        "memory_notes": [m.get(lang) or m.get("en") for m in STATE["memory"][-3:]],
+        "day_with_sahachar": STATE["day"],
+    }
+    said = [f"{'Sahachar' if t['who'] == 'ai' else 'Elder'}: {t['text']}"
+            for t in STATE["transcript"][:-1] if t["who"] in ("ai", "elder")]
+    return {"elder": elder, "call": "the elder called Sahachar" if _call()["kind"] == "inbound" else "morning call",
+            "conversation_so_far": said[-14:]}
+
+
+# Words for a child. An elder may call Sahachar "beta" with affection; Sahachar never says it back.
+CHILD_WORDS = ("बेटा", "बेटी", "बेटे", "बच्चा", "बच्ची", "बच्चे", "बाळा", "बाळ")
+_POSSESSIVE = ("का", "की", "के", "आपका", "आपकी", "आपके", "मेरा", "मेरी", "मेरे", "उनका", "उनकी", "उनके",
+               "तुमचा", "तुमची", "तुमचे", "माझा", "माझी", "माझे", "त्यांचा", "त्यांची")
+_ADDRESS = re.compile(r"(^|[\s,।!?])(" + "|".join(CHILD_WORDS) + r")(?=\s*([,।!?.]|$))")
+
+
+def _respectful(reply):
+    """Swap "beta" used to address the elder for their name with जी; "your son" (आपका बेटा) is left alone."""
+    name = f"{STATE['elder']['spoken_name']} जी"
+
+    def swap(m):
+        before = reply[:m.start(2)].split()
+        return m.group(0) if before and before[-1] in _POSSESSIVE else m.group(1) + name
+
+    return _ADDRESS.sub(swap, reply)
 
 
 # ---------- flow ----------
@@ -366,6 +410,8 @@ def _handle(text, digit, silence):
     call["silences"] = 0
     reading, source, seconds = _read(text)
     call["last_reading"] = {"intent": reading["intent"], "confidence": reading["confidence"], "source": source, "seconds": seconds}
+    if reading.get("lonely") or any(w in text for w in LONELY_WORDS):
+        call["report"]["lonely"] = True  # the family hears it in the summary; Sahachar keeps talking
     STATE["transcript"][-1]["meta"] = call["last_reading"]
 
     if reading["intent"] == "emergency" and call["step"] not in ("emergency_confirm", "redflag_confirm"):
@@ -468,8 +514,20 @@ def _dispatch(reading, text):
     call = _call()
     step = call["step"]
     yn = reading.get("yes_no")
+    if step in CONFIRM_STEPS and yn is None and reading["intent"] == "end":
+        return _end([_line("goodbye")])  # they want to go: drop the pending question and say goodbye
     if step in YESNO_STEPS and yn is None and reading["intent"] == "end":
         yn = "no"
+
+    # They started talking instead of answering yes or no: talk with them rather than repeat "हाँ या ना?".
+    if yn is None and reading.get("chat_reply") and reading["intent"] in ("chat", "news", "health"):
+        if step in CONFIRM_STEPS:
+            call["pending"] = {}
+            return _open(reading, text)
+        if step in ("med", "refill"):
+            if reading["intent"] == "health":
+                _save_memory(reading, text)
+            return _say([reading["chat_reply"], call["ask"]], step, lang=call["question_lang"])
 
     if step == "consent":
         if yn == "yes":
@@ -589,14 +647,16 @@ def _open(reading, text):
     call = _call()
     intent = reading["intent"]
     lang = _lang()
+    if intent == "health":
+        _save_memory(reading, text)  # for tomorrow's follow-up, whether or not the chat goes on
+
+    # A conversation: Gemini's reply keeps it going (feelings and health included) until the elder wants to stop.
+    if reading.get("chat_reply") and intent in ("chat", "news", "health"):
+        call["chatting"] = True
+        return _say([reading["chat_reply"]], "open")
 
     if call["chatting"] and intent in ("yes_no", "chat", "health", "out_of_scope", "unclear", "news"):
         call["chatting"] = False
-        if reading.get("chat_reply") and intent in ("chat", "news"):
-            call["chatting"] = True
-            return _say([reading["chat_reply"]], "open")
-        if intent == "health":
-            _save_memory(reading, text)
         return _ask_open([_line("memory_ack") if intent == "health" else ("अच्छा।" if lang == "hi" else "बरं.")])
 
     if intent == "order":
@@ -630,7 +690,6 @@ def _open(reading, text):
         return _say([_line("elderline_offer")], "elderline_confirm")
 
     if intent == "health":
-        _save_memory(reading, text)
         return _ask_open([_line("memory_ack")])
 
     if intent == "end" or reading.get("yes_no") == "no":

@@ -41,7 +41,11 @@ export default function VoiceInput({ onFields, prompt, example }) {
       const result = await api.describe(input);
       setHeard(result.transcript);
       onFields(result.fields);
-      if (result.source === "none" && result.transcript) {
+      if (input.audio && !result.transcript) {
+        // Nothing heard. Usually another app has the microphone: on Android, a screen recorder that records the mic
+        // leaves the browser only silence.
+        setError("Didn't hear anything. If another app (like a screen recorder) is using the microphone, turn its mic off and try again, or type it below.");
+      } else if (result.source === "none" && result.transcript) {
         setError("Got what you said, but couldn't fill the form automatically. Please fill it in below.");
       }
     } catch (err) {
