@@ -504,6 +504,9 @@ code { font-family: inherit; font-weight: 700; background: var(--inland); paddin
 .phone-actions { margin-top: auto; display: flex; justify-content: space-around; align-items: center; gap: 16px; flex-wrap: wrap; }
 .phone-help { text-align: center; opacity: 0.8; margin: 0 0 6px; width: 100%; }
 .phone-idle .phone-actions .button { background: #eef4f8; color: var(--ink); border: 0; padding: 12px 22px; font-size: 1.05rem; }
+.call-sahachar { display: inline-flex; align-items: center; gap: 10px; border: 0; border-radius: 999px; padding: 14px 28px; background: #1f9a6f; color: #fff; font-size: 1.2rem; font-weight: 600; }
+.call-sahachar svg { width: 24px; height: 24px; }
+.call-sahachar:active { transform: scale(0.96); }
 .round { width: 72px; height: 72px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; transition: transform 0.12s ease; }
 .round:active:not(:disabled) { transform: scale(0.92); }
 .round.accept { background: #1f9a6f; animation: answer-me 1.2s ease-in-out infinite; }
