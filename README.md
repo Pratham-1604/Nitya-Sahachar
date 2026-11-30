@@ -1,4 +1,4 @@
-# Nitya Sahachar 🪔
+# <img src="frontend/public/favicon.svg" width="36" alt="" align="top"> Nitya Sahachar
 
 **A daily phone companion for elderly Indians who live alone.** Every morning an AI agent phones the elder, on any phone (including a keypad phone), in Hindi or Marathi. It checks their medicine and health, remembers yesterday, reorders medicine before it runs out, orders groceries by voice, and alerts family and a neighbour when something sounds wrong. The elder only has to pick up.
 
