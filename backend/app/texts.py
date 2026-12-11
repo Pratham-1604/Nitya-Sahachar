@@ -29,9 +29,22 @@ LINES = {
         "hi": "{family} ने मना किया।",
         "mr": "{family}ने नकार दिला.",
     },
+    # The morning medicine question names what the tablet is for (see med_question_key below).
     "med_question": {
         "hi": "सुबह की BP की गोली ली?",
         "mr": "सकाळची BP ची गोळी घेतली का?",
+    },
+    "med_question_sugar": {
+        "hi": "सुबह की शुगर की गोली ली?",
+        "mr": "सकाळची शुगरची गोळी घेतली का?",
+    },
+    "med_question_heart": {
+        "hi": "सुबह की दिल की गोली ली?",
+        "mr": "सकाळची हृदयाची गोळी घेतली का?",
+    },
+    "med_question_any": {
+        "hi": "सुबह की दवाई ली?",
+        "mr": "सकाळचं औषध घेतलं का?",
     },
     "med_readback": {
         "hi": "मैंने सुना: गोली ले ली। सही है?",
@@ -178,6 +191,23 @@ def line(key, lang, **values):
     variants = LINES[key]
     template = variants.get(lang) or variants["hi"]
     return template.format(**values)
+
+
+# What the medicine is for, as a family or a care worker types it, -> which morning question to ask.
+_CONDITION_WORDS = {
+    "med_question": ("bp", "b.p", "pressure", "hypertension", "बीपी", "रक्तदाब", "ब्लड प्रेशर"),
+    "med_question_sugar": ("diabet", "sugar", "शुगर", "मधुमेह", "डायबिटीज"),
+    "med_question_heart": ("heart", "cardiac", "दिल", "हृदय", "हार्ट"),
+}
+
+
+def med_question_key(condition):
+    """The line key for the morning medicine question: BP, sugar, heart, or a plain "your medicine"."""
+    text = (condition or "").strip().lower()
+    for key, words in _CONDITION_WORDS.items():
+        if any(w in text for w in words):
+            return key
+    return "med_question_any"
 
 
 def number_word(n, lang):

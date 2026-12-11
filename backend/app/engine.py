@@ -316,7 +316,8 @@ def no_answer(elder_id):
             _family("alert", f"🚨 {name} has not answered two calls in a row. Please check on {name} today."
                              + (f" {nb} (neighbour) has also been alerted." if nb else ""), level="urgent")
         else:
-            _family("info", f"📵 {name} didn't answer the morning call. Sahachar will try again in 10 minutes.")
+            _family("info", f"📵 {name} didn't answer the morning call. If the next call is missed too, "
+                            "the family, the neighbour and the care team are alerted.")
         _save()
         STATE.clear()
         return n
@@ -443,7 +444,12 @@ def _announcements():
 def _ask_med(prefix=None):
     if not STATE["medicine"] or STATE["medicine"].get("last_taken_on") == clock.today().isoformat():
         return _ask_memory(prefix)
-    return _say((prefix or []) + [_line("med_question")], "med")
+    return _say((prefix or []) + [_med_question()], "med")
+
+
+def _med_question():
+    """"Did you take your morning BP tablet?", or sugar / heart / plain medicine, from what it is for."""
+    return _line(texts.med_question_key((STATE["medicine"] or {}).get("condition")))
 
 
 def _ask_memory(prefix=None):
@@ -554,7 +560,7 @@ def _dispatch(reading, text):
             return _ask_memory()
         if yn == "no" and not call["med_reasked"]:
             call["med_reasked"] = True
-            return _say([_line("med_question")], "med")
+            return _say([_med_question()], "med")
         if yn == "no":
             call["report"]["medicine"] = "not confirmed"
             return _ask_memory()

@@ -4,6 +4,8 @@
 /api/elders, /api/elders/{id}             what the family sees: history, Day 1 vs 30 vs 90, signs to watch
 /api/admin/*                              admin only: run the morning calls, call one elder, simulate no answer
                                           (from the dashboard, or from /docs after POST /api/login as the admin)
+/api/worklist                             the care coordinator's (admin's) list: who needs a person today
+/api/elders/{id}/follow-up                mark that a person followed up with this elder today
 /twilio/*                                 webhooks for real phone calls
 /                                         the built React dashboard
 """
@@ -19,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import (accounts, auth, browser_phone, care, config, db, engine, insights, llm, seed, simulate, speech,
-                 telephony, voice_forms)
+                 telephony, voice_forms, worklist)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("sahachar")
@@ -108,7 +110,10 @@ def logout(response: Response, user=Depends(auth.current_user)):
 
 @app.get("/api/me")
 def me(user=Depends(auth.current_user)):
-    return {"email": user["email"], "name": user["name"], "role": user["role"], "elder_ids": care.elder_ids_of(user)}
+    me_ = {"email": user["email"], "name": user["name"], "role": user["role"], "elder_ids": care.elder_ids_of(user)}
+    if user["role"] == "admin":  # the admin is the programme's care coordinator
+        me_ |= {"org": config.ORG_NAME, "role_label": seed.ADMIN_LABEL}
+    return me_
 
 
 @app.get("/api/demo-logins")
@@ -117,7 +122,7 @@ def demo_logins():
     names = {e["family"]["email"]: e["family"]["name"] for e in seed.ELDERS}
     names |= {h["email"]: h["name"] for h in seed.EXTRA_HELPERS}
     names |= {seed.elder_email(e["_id"]): f"{e['name']} (elder)" for e in seed.ELDERS}
-    return [{"email": seed.ADMIN_EMAIL, "password": seed.ADMIN_PASSWORD, "who": "Admin"}] + [
+    return [{"email": seed.ADMIN_EMAIL, "password": seed.ADMIN_PASSWORD, "who": seed.ADMIN_LABEL}] + [
         {"email": email, "password": seed.DEMO_PASSWORD, "who": names[email]} for email in seed.SHOWN_LOGINS]
 
 
@@ -218,6 +223,18 @@ def call_detail(elder_id: str, call_id: str, user=Depends(auth.current_user)):
     return db.clean(call)
 
 
+class FollowUpBody(BaseModel):
+    note: str = ""
+
+
+@app.post("/api/elders/{elder_id}/follow-up")
+def follow_up(elder_id: str, body: FollowUpBody, user=Depends(auth.current_user)):
+    """Someone called, visited or spoke to the doctor: clears today's worklist entry until something new comes up."""
+    elder = _elder_or_404(elder_id, user)
+    worklist.follow_up(elder, user, body.note)
+    return {"ok": True}
+
+
 class DecisionBody(BaseModel):
     approve: bool
 
@@ -272,6 +289,12 @@ def live_call(user=Depends(auth.current_user)):
     if call and not auth.can_see(user, call["elder_id"]):
         return None
     return call
+
+
+@app.get("/api/worklist")
+def todays_worklist(user=Depends(_admin)):
+    """Who needs a person today: Act soon first, then Keep an eye on; and who was already followed up."""
+    return worklist.build()
 
 
 @app.post("/api/admin/morning-calls")

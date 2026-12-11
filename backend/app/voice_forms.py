@@ -32,10 +32,12 @@ class ElderDraft(BaseModel):
     neighbour_name: Optional[str] = None
 
 
-PROMPT = """A family member is describing an elderly person they care for, so an AI phone companion can call them
-every morning. They may speak Hindi, Marathi, English or a mix. Extract only what they actually said.
+PROMPT = """A family member, or a care worker of an elder-care programme, is describing an elderly person they care
+for, so an AI phone companion can call them every morning. They may speak Hindi, Marathi, English or a mix.
+Extract only what they actually said.
 - relation is how the SPEAKER is related to the elder ("my mother" said by a man is "son", by a woman "daughter";
-  if the speaker's gender is unclear, leave relation empty). Allowed: {relations}.
+  a care worker, volunteer, ASHA or nurse of a programme is "care volunteer"; if it is unclear, leave relation
+  empty). Allowed: {relations}.
 - language: the language the elder is comfortable in, "hi" (Hindi) or "mr" (Marathi). Leave empty if not said.
 - name_local: the elder's name in Devanagari if you can write it confidently, e.g. "Kaushalya" -> "कौशल्या".
 - medicine_name: brand or medicine name; condition: what it's for (BP, diabetes, heart, thyroid...).

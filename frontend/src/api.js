@@ -74,4 +74,8 @@ export const api = {
     return request(`/api/phone/${id}/turn`, { method: "POST", body: form });
   },
   noAnswer: (id) => post(`/api/admin/elders/${id}/no-answer`),
+
+  // the care coordinator's worklist: who needs a person today
+  worklist: () => request("/api/worklist"),
+  followUp: (id, note = "") => post(`/api/elders/${id}/follow-up`, { note }),
 };

@@ -39,6 +39,10 @@ PHONE_LINE = _env("PHONE_LINE", "browser").lower()
 MONGODB_URI = _env("MONGODB_URI", "mongodb://localhost:27017")
 MONGODB_DB = _env("MONGODB_DB", "sahachar")
 
+# The programme that runs Sahachar: an NGO, a hospital, a district NCD programme. Shown on the care
+# coordinator's console.
+ORG_NAME = _env("ORG_NAME", "Jalna Elder Care Programme")
+
 PORT = int(_env("PORT", "3000"))
 
 # Built React app, served by FastAPI.

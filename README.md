@@ -18,7 +18,7 @@ Open **http://localhost:3000** and log in with a test account (they are listed o
 
 | Who | Email | Password |
 |---|---|---|
-| Admin: all 8 elders, setup, run calls | `admin@example.com` | `admin1234` |
+| Meera, care coordinator: today's worklist, all 8 elders, enrol, run calls, setup | `admin@example.com` | `admin1234` |
 | Amit, Kaushalya's son (day 90, the real-phone demo) | `amit@example.com` | `demo1234` |
 | Anjali, care volunteer: helps **Kaushalya and Vasant** | `anjali@example.com` | `demo1234` |
 | Kavita, Sushila's daughter (day 1, first call asks permission) | `kavita@example.com` | `demo1234` |
@@ -45,7 +45,18 @@ through the admin account. Each also has a family login (`<name>@example.com` fo
 - **Kaushalya (day 90)** takes her medicine more regularly over time.
 - **Ramesh (day 90)** mentions dizziness more in the last three weeks, which shows up as "Act soon".
 
-As admin, press **Run this morning's calls** to have the agent call everyone. The calls are simulated through the same call flow, and the results appear on each family page.
+As the care coordinator, press **Run this morning's calls** to have the agent call everyone. The calls are simulated through the same call flow, and the results appear on each family page.
+
+**For institutions: the care coordinator's console.** Sahachar is built for programmes that look after many elders
+(NGOs, hospitals, nursing homes, district NCD programmes). The admin login is the programme's care coordinator
+(Meera, of the "Jalna Elder Care Programme"; set `ORG_NAME` in `.env` for your own). Her **Today** page shows:
+- **Today's worklist:** of everyone Sahachar called, who needs a person today. **Act soon** first (a warning sign on
+  today's call, two missed calls, or a worrying trend such as rising dizziness), then **Keep an eye on** (a missed
+  call, missing doses, loneliness, medicine running out). "Going well" never puts anyone on the list.
+- **Mark as followed up**, with an optional note: clears that elder for the day, tells the family, and anything new
+  raised afterwards puts them back on the list.
+- **Add someone:** the coordinator enrols elders by voice, the same way families do.
+- **Cohort:** everyone in the programme with this week's numbers.
 
 **Talk to Sahachar yourself: the phone screen.** Kaushalya is the demo elder, and you play her:
 1. On a phone, log in as **`kaushalya@example.com`** (password `demo1234`). Kaushalya's login opens only her phone, waiting
@@ -137,6 +148,7 @@ cd backend && uv run pytest -q
 backend/app/engine.py     the call flow (steps, fallbacks, emergency, orders, memory, summaries); saves to MongoDB
 backend/app/simulate.py   the morning-call agent: real call for the demo phone, simulated calls for everyone else
 backend/app/insights.py   history → day 1 vs 30 vs latest, weekly numbers, signs to watch
+backend/app/worklist.py   the care coordinator's worklist: who needs a person today, and follow-ups
 backend/app/seed.py       test data: 8 elders from day 1 to day 90, and the test logins
 backend/app/auth.py       email + password login, sessions
 backend/app/accounts.py   registration in steps: account, elder (minimum to start), details when needed
@@ -149,7 +161,7 @@ backend/app/telephony.py  Twilio outbound calls and TwiML
 backend/app/browser_phone.py  the elder's phone in a browser (#phone/<elder>): ring, answer, talk, hang up
 backend/app/texts.py      every spoken line in Hindi and Marathi (gender-neutral for the AI)
 backend/app/main.py       API routes, Twilio webhooks, serves the dashboard
-frontend/src/components/  Login, Signup, AddElder, VoiceInput, CarePanel, Overview, ElderPage, Charts, CallHistory,
-                          FamilyFeed, LiveCall, Setup, PhoneScreen (the elder's phone)
+frontend/src/components/  Login, Signup, AddElder, VoiceInput, CarePanel, Overview, Worklist, ElderPage, Charts,
+                          CallHistory, FamilyFeed, LiveCall, Setup, PhoneScreen (the elder's phone)
 docs/idea.md              the idea, research and technical design
 ```

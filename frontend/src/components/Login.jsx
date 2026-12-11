@@ -41,7 +41,8 @@ export default function Login({ onLoggedIn }) {
           <SahacharMark size={34} /> Nitya Sahachar
         </h1>
         <p className="login-lede">
-          Every morning Sahachar phones your parent, on any phone, in their own language. Log in to see how they are doing.
+          Every morning Sahachar phones every elder in your care, on any phone, in their own language. Care teams see who
+          needs a person today; families see how their parent is doing.
         </p>
         <form onSubmit={submit}>
           <label>

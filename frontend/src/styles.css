@@ -527,3 +527,23 @@ code { font-family: inherit; font-weight: 700; background: var(--inland); paddin
 .phone-avatar svg { width: 62%; height: 62%; }
 .phone { height: 100dvh; }
 @media (max-height: 700px) { .phone-keys .key { height: 38px; } .round { width: 60px; height: 60px; } .round.soft { width: 50px; height: 50px; } }
+/* ---------- care coordinator: today's worklist ---------- */
+.who-role { margin-left: 8px; font-size: 0.8rem; font-weight: 700; color: var(--ink); border: 1px solid var(--ink-soft); border-radius: 4px; padding: 1px 7px; }
+.overview-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.worklist { background: var(--paper); border: 2px solid var(--ink); border-radius: 12px; padding: 18px 20px; margin: 8px 0 28px; }
+.worklist-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.worklist-head h2 { font-size: 1.45rem; font-weight: 800; font-stretch: 112%; }
+.work-items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.work-item { display: flex; justify-content: space-between; align-items: center; gap: 14px 18px; flex-wrap: wrap; background: #fff; border-radius: 10px; padding: 12px 14px; border-left: 4px solid var(--ink-soft);
+  animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.work-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 380px; }
+.work-name { border: 0; background: none; padding: 0; text-align: left; font-size: 1.2rem; font-weight: 700; font-stretch: 108%; cursor: pointer; }
+.work-name:hover { text-decoration: underline; }
+.work-reasons { margin: 4px 0 0; padding-left: 18px; }
+.work-note { font-size: 0.9rem; margin-top: 4px; }
+.work-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.work-form { flex: 1 1 420px; }
+.work-form input { flex: 1; min-width: 220px; padding: 8px 10px; border: 1.5px solid var(--ink-soft); border-radius: 8px; background: var(--paper); }
+.worklist-done { margin-top: 12px; color: var(--ink-soft); }
+.cohort-head { margin: 6px 0 14px; }
+.cohort-head h2 { font-size: 1.5rem; font-weight: 800; font-stretch: 112%; }

@@ -69,5 +69,5 @@ def test_an_elder_logs_in_to_their_own_phone_only():
     assert client.get("/api/phone/ramesh").status_code == 403
     assert client.post("/api/admin/elders/kaushalya/ring").status_code == 403  # calls start from the admin side only
     logins = {d["who"]: d["email"] for d in client.get("/api/demo-logins").json()}
-    assert logins == {"Admin": "admin@example.com", "Amit": "amit@example.com", "Anjali": "anjali@example.com",
+    assert logins == {"Care coordinator": "admin@example.com", "Amit": "amit@example.com", "Anjali": "anjali@example.com",
                       "Kavita": "kavita@example.com", "Kaushalya (elder)": "kaushalya@example.com"}

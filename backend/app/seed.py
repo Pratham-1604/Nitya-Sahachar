@@ -23,6 +23,9 @@ from app import auth, care, clock, db, texts
 DEMO_PASSWORD = "demo1234"
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "admin1234"
+# The admin account is the programme's care coordinator: she sees every elder and works the day's worklist.
+ADMIN_NAME = "Meera"
+ADMIN_LABEL = "Care coordinator"
 # The logins listed on the login screen (besides admin): the live-call family, a helper of two elders, and day 1.
 SHOWN_LOGINS = ["amit@example.com", "anjali@example.com", "kavita@example.com", "kaushalya@example.com"]
 
@@ -134,19 +137,21 @@ EXTRA_HELPERS = [
 
 def ensure_seeded():
     """Add any test elder, login or helper link that is missing. Returns True if anything was added.
-    Safe to call on every request: when everything is there, it only runs three quick counts."""
+    Safe to call on every request: when everything is there, it only runs a few quick counts."""
     database = db.get()
     existing = {e["_id"] for e in database.elders.find({}, {"_id": 1})}
     missing = [spec for spec in ELDERS if spec["_id"] not in existing]
     has_admin = database.users.count_documents({"email": ADMIN_EMAIL}, limit=1)
     links_ready = database.care_links.count_documents({"email": EXTRA_HELPERS[-1]["email"]}, limit=1)
     elders_can_log_in = database.users.count_documents({"email": elder_email(ELDERS[-1]["_id"])}, limit=1)
+    # Databases made before the care-coordinator console named the admin "Sahachar admin".
+    database.users.update_one({"email": ADMIN_EMAIL, "name": "Sahachar admin"}, {"$set": {"name": ADMIN_NAME}})
     if not missing and has_admin and links_ready and elders_can_log_in:
         return False
     db.ensure_indexes()
     if not has_admin:
         database.users.insert_one({
-            "email": ADMIN_EMAIL, "name": "Sahachar admin", "role": "admin",
+            "email": ADMIN_EMAIL, "name": ADMIN_NAME, "role": "admin",
             "password_hash": auth.hash_password(ADMIN_PASSWORD),
         })
     for spec in missing:
@@ -217,6 +222,7 @@ def _history(spec, enrolled):
     hi = lang == "hi"
     values = {"name": spec["spoken_name"], "agent": "सहचर", "family": spec["family"][lang],
               "neighbour": spec["neighbour"][lang]}
+    med_question = texts.line(texts.med_question_key(spec["medicine"].get("condition")), lang)
     calls, messages, orders = [], [], []
     missed_in_a_row = 0
 
@@ -252,9 +258,9 @@ def _history(spec, enrolled):
             say("elder", "हाँ" if hi else "हो")
             messages.append(_msg(spec, when, started, "info", "info",
                                  f"✅ {spec['name']} agreed to daily calls from Sahachar."))
-            say("ai", texts.line("med_question", lang))
+            say("ai", med_question)
         else:
-            say("ai", texts.line("greet", lang, **values) + " " + texts.line("med_question", lang))
+            say("ai", texts.line("greet", lang, **values) + " " + med_question)
         taken = rng.random() < s["taken"]
         keypad = rng.random() < s["keypad"]
         if keypad:

@@ -9,7 +9,7 @@ import { SahacharMark } from "./components/Motion.jsx";
 import Setup from "./components/Setup.jsx";
 
 // Who is logged in decides what they see:
-// - admin:  everyone (People) and Setup
+// - admin:  the programme's care coordinator: today's worklist and the whole cohort, enrolling, and Setup
 // - helper: nobody yet -> "Who will Sahachar call?"; one person -> their page; several -> the list
 // - elder:  their own phone screen, where Sahachar's call rings (no link needed)
 // - anyone:  #phone/<elder> is that elder's phone screen too
@@ -40,7 +40,7 @@ export default function App() {
   const openId = view.startsWith("elder/") ? view.slice(6) : null;
 
   let page;
-  if (isAdmin) page = openId ? "elder" : view === "setup" ? "setup" : "people";
+  if (isAdmin) page = openId ? "elder" : view === "setup" ? "setup" : view === "add" ? "add" : "people";
   else if (view === "add" || mine.length === 0) page = "add";
   else if (openId || mine.length === 1) page = "elder";
   else page = "people";
@@ -72,7 +72,7 @@ export default function App() {
     return (
       <div className="page">
         <Header user={user} onLogout={logout} />
-        <AddElder onAdded={added} onCancel={mine.length ? () => go("") : null} />
+        <AddElder onAdded={added} onCancel={isAdmin ? () => go("people") : mine.length ? () => go("") : null} />
       </div>
     );
   }
@@ -82,7 +82,7 @@ export default function App() {
       <Header user={user} onLogout={logout}>
         {isAdmin ? (
           <nav className="tabs" aria-label="Sections">
-            <button className={page !== "setup" ? "tab is-on" : "tab"} onClick={() => go("people")}>People</button>
+            <button className={page !== "setup" ? "tab is-on" : "tab"} onClick={() => go("people")}>Cohort</button>
             <button className={page === "setup" ? "tab is-on" : "tab"} onClick={() => go("setup")}>Setup</button>
           </nav>
         ) : (
@@ -95,7 +95,7 @@ export default function App() {
         )}
       </Header>
 
-      {page === "people" && <Overview isAdmin={isAdmin} onOpen={(id) => go(`elder/${id}`)} onAdd={() => go("add")} />}
+      {page === "people" && <Overview isAdmin={isAdmin} org={user.org} onOpen={(id) => go(`elder/${id}`)} onAdd={() => go("add")} />}
       {page === "setup" && <Setup />}
       {page === "elder" && elderId && (
         <ElderPage
@@ -121,12 +121,14 @@ function Header({ user, onLogout, children }) {
         <h1>
           <SahacharMark /> Nitya Sahachar
         </h1>
-        <p>The morning call for elders who live alone</p>
+        <p>{user.org ? `${user.org} · the daily call for every elder in your care` : "The morning call for elders who live alone"}</p>
       </div>
       <div className="masthead-side">
         {children}
         <span className="who">
-          {user.name} <button className="link" onClick={onLogout}>Log out</button>
+          {user.name}
+          {user.role_label && <span className="who-role">{user.role_label}</span>}{" "}
+          <button className="link" onClick={onLogout}>Log out</button>
         </span>
       </div>
     </header>

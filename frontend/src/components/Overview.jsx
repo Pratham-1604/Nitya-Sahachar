@@ -3,17 +3,21 @@ import { Loading } from "../App.jsx";
 import { api } from "../api.js";
 import LiveCall from "./LiveCall.jsx";
 import { CountUp, JourneyRing } from "./Motion.jsx";
+import Worklist from "./Worklist.jsx";
 
 const SIGN_LABEL = { urgent: "Act soon", watch: "Keep an eye on", good: "Going well" };
 
-// Admin: everyone Sahachar calls, with this week's numbers and the most important sign for each.
-export default function Overview({ onOpen, isAdmin = true, onAdd }) {
+// Admin (the programme's care coordinator): today's worklist first, then the whole cohort with this week's numbers
+// and the most important sign for each. A family member with several people sees just their list.
+export default function Overview({ onOpen, isAdmin = true, onAdd, org }) {
   const [elders, setElders] = useState(null);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0); // tells the worklist to reload with the list
 
   const load = useCallback(() => {
     api.elders().then(setElders).catch((err) => setNotice({ ok: false, text: err.message }));
+    setRefresh((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -40,17 +44,20 @@ export default function Overview({ onOpen, isAdmin = true, onAdd }) {
     <main className="overview">
       <div className="overview-head">
         <div>
-          <h2>{isAdmin ? "People" : "The people you help"}</h2>
+          <h2>{isAdmin ? "Today" : "The people you help"}</h2>
           <p className="muted">
             {isAdmin
-              ? "Everyone Sahachar calls each morning, from the newest to the longest with us, and how their last week went."
+              ? `Sahachar calls every elder${org ? ` in ${org}` : ""} each morning. Work the list below; the AI makes the calls, people make the decisions.`
               : "Open someone to see how they are doing."}
           </p>
         </div>
         {isAdmin ? (
-          <button className="button button-primary" disabled={busy} onClick={() => run(api.runMorningCalls, "Morning calls done")}>
-            {busy ? "Calling…" : "Run this morning's calls"}
-          </button>
+          <div className="overview-actions">
+            <button className="button" onClick={onAdd}>Add someone</button>
+            <button className="button button-primary" disabled={busy} onClick={() => run(api.runMorningCalls, "Morning calls done")}>
+              {busy ? "Calling…" : "Run this morning's calls"}
+            </button>
+          </div>
         ) : (
           <button className="button button-primary" onClick={onAdd}>Add someone</button>
         )}
@@ -58,6 +65,17 @@ export default function Overview({ onOpen, isAdmin = true, onAdd }) {
       {notice && <p className={notice.ok ? "notice" : "notice notice-error"}>{notice.text}</p>}
 
       <LiveCall onUpdate={load} />
+
+      {isAdmin && <Worklist onOpen={onOpen} refresh={refresh} />}
+
+      {isAdmin && (
+        <div className="cohort-head">
+          <h2>Cohort</h2>
+          <p className="muted">
+            {elders.length} elders, from the newest to the longest with us, and how their last week went.
+          </p>
+        </div>
+      )}
 
       <ul className="people">
         {elders.map((e, i) => (
